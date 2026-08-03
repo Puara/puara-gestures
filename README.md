@@ -20,6 +20,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 - `Breath` — wind-controller features (envelope, blowing gate, tonguing, blow/draw) from a pressure sensor.
 - `Derivative` — velocity, acceleration and jerk from a continuous position signal.
 - `Segmenter` — split an activity signal into movement phrases (onset/offset + duration).
+- `Stillness` — detect held-still moments and how long they last, from an activity signal.
 - `utils/` — reusable helpers for smoothing, thresholds, mapping, timing, and sensor support.
 
 ## Why it is useful
@@ -41,6 +42,7 @@ Instead of reading raw acceleration or touch values, you can get:
 - breath control: loudness envelope, note on/off, tonguing and blow/draw
 - velocity, acceleration and jerk from any position-like sensor
 - phrase boundaries (gesture start/end and duration) from an activity signal
+- held-still detection with a settle time, to freeze or snapshot on stillness
 
 ## Quick examples
 
@@ -227,6 +229,17 @@ energy = shake.current_value();
 phrase.update();
 if (phrase.onset)  { /* gesture started */ }
 if (phrase.offset) { /* gesture ended, phrase.duration ms long */ }
+### Stillness detection
+
+```cpp
+double activity = 0.0;
+puara_gestures::Stillness stillness(&activity);
+stillness.threshold  = 0.05; // activity below this counts as still
+stillness.settleTime = 500;  // ms of quiet before "settled"
+
+activity = shake.current_value();
+stillness.update();
+if (stillness.settled) snapshotPose();
 ```
 
 ## Utilities
