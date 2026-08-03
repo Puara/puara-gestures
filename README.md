@@ -21,6 +21,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 - `Derivative` — velocity, acceleration and jerk from a continuous position signal.
 - `Segmenter` — split an activity signal into movement phrases (onset/offset + duration).
 - `Stillness` — detect held-still moments and how long they last, from an activity signal.
+- `Freefall` — detect free-fall (near-weightless) moments and their duration from acceleration.
 - `utils/` — reusable helpers for smoothing, thresholds, mapping, timing, and sensor support.
 
 ## Why it is useful
@@ -43,6 +44,7 @@ Instead of reading raw acceleration or touch values, you can get:
 - velocity, acceleration and jerk from any position-like sensor
 - phrase boundaries (gesture start/end and duration) from an activity signal
 - held-still detection with a settle time, to freeze or snapshot on stillness
+- free-fall detection for throw-, catch- or drop-activated gestures
 
 ## Quick examples
 
@@ -240,6 +242,17 @@ stillness.settleTime = 500;  // ms of quiet before "settled"
 activity = shake.current_value();
 stillness.update();
 if (stillness.settled) snapshotPose();
+### Free-fall detection
+
+```cpp
+puara_gestures::Coord3D accel{};
+puara_gestures::Freefall freefall(&accel);
+freefall.threshold = 0.3; // g (near weightless)
+
+accel = readAcceleration(); // in g
+freefall.update();
+if (freefall.onset)  { /* dropped */ }
+if (freefall.landed) { /* caught / landed, freefall.fallTime = ms */ }
 ```
 
 ## Utilities
