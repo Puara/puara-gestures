@@ -12,6 +12,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 - `TouchArrayGestureDetector` — brush/rub and swipe-style touch features for sensor arrays.
 - `Button` — tap, double-tap, hold and press tracking from digital button input.
 - `Rhythm` — tempo, frequency, figure/subdivision and beat/bar tracking from discrete inputs over time.
+- `Envelope` — amplitude/energy follower with separate attack and release for any 1D signal.
 - `utils/` — reusable helpers for smoothing, thresholds, mapping, timing, and sensor support.
 
 ## Why it is useful
@@ -25,6 +26,7 @@ Instead of reading raw acceleration or touch values, you can get:
 - touch brush/rub metrics
 - button interactions like taps and holds
 - rhythmic features like tempo, subdivision and beat position from repeated inputs
+- a smooth loudness-style envelope from any energy or motion signal
 
 ## Quick examples
 
@@ -110,6 +112,16 @@ double freq  = rhythm.frequency;    // Hz
 double fig   = rhythm.figure;       // 1 = beat, 0.5 = eighth, 2 = half note
 int    sub   = rhythm.subdivision;  // 2 = eighths, 3 = triplet, 4 = sixteenths
 unsigned beat = rhythm.beat;        // beat position inside the bar
+### Envelope follower
+
+```cpp
+puara_gestures::Envelope envelope;
+envelope.attack = 0.6;   // rise fast
+envelope.release = 0.05; // fall slowly
+envelope.rectify = true; // follow |value| of a bipolar signal
+
+envelope.update(readAccelerationMagnitude());
+double loudness = envelope.current_value();
 ```
 
 ## Utilities
