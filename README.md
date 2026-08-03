@@ -9,6 +9,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 - `Shake`, `Shake2D`, `Shake3D` — smooth motion energy tracking for vibration and shaking.
 - `Tilt` and `Roll` — orientation signals from 9DoF IMU data.
 - `Spin`, `Spin3D` — rotation speed, accumulated angle and turn counting from gyroscope data.
+- `Heading` — tilt-compensated compass heading (yaw) from accelerometer + magnetometer.
 - `Tilt_Roll` — fast roll/tilt computation using accelerometer data only.
 - `TouchArrayGestureDetector` — brush/rub and swipe-style touch features for sensor arrays.
 - `Button` — tap, double-tap, hold and press tracking from digital button input.
@@ -26,6 +27,7 @@ Instead of reading raw acceleration or touch values, you can get:
 - shake energy that grows with movement and decays smoothly
 - tilt and roll values ready for gesture use
 - rotation speed and full-turn counts from a gyroscope
+- a compass heading that stays stable even when the device is tilted
 - touch brush/rub metrics
 - button interactions like taps and holds
 - rhythmic features like tempo, subdivision and beat position from repeated inputs
@@ -87,6 +89,17 @@ gyro_z = readGyroZ();
 spin.update();
 double speed = spin.velocity; // signed rate
 long turns   = spin.turns;    // completed full turns
+### Compass heading (tilt-compensated)
+
+```cpp
+puara_gestures::Imu9Axis imu;
+puara_gestures::Heading heading(&imu);
+heading.declination = -14.5; // your local magnetic declination, degrees
+
+imu.accl = readAccel();
+imu.magn = readMag(); // calibrate the magnetometer for accuracy
+heading.update();
+double bearing = heading.heading; // degrees, 0 = north
 ```
 
 ### Tilt/Roll from accelerometer only

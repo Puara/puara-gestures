@@ -12,6 +12,7 @@
 #include <puara/descriptors/button.h>
 #include <puara/descriptors/envelope.h>
 #include <puara/descriptors/impact.h>
+#include <puara/descriptors/heading.h>
 #include <puara/descriptors/jab.h>
 #include <puara/descriptors/rhythm.h>
 #include <puara/descriptors/roll.h>
