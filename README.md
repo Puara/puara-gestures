@@ -19,6 +19,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 - `Impact` — percussive strike detection with intensity from a magnitude signal.
 - `Breath` — wind-controller features (envelope, blowing gate, tonguing, blow/draw) from a pressure sensor.
 - `Derivative` — velocity, acceleration and jerk from a continuous position signal.
+- `Segmenter` — split an activity signal into movement phrases (onset/offset + duration).
 - `utils/` — reusable helpers for smoothing, thresholds, mapping, timing, and sensor support.
 
 ## Why it is useful
@@ -39,6 +40,7 @@ Instead of reading raw acceleration or touch values, you can get:
 - percussive strikes with a velocity-like intensity, one trigger per hit
 - breath control: loudness envelope, note on/off, tonguing and blow/draw
 - velocity, acceleration and jerk from any position-like sensor
+- phrase boundaries (gesture start/end and duration) from an activity signal
 
 ## Quick examples
 
@@ -213,6 +215,18 @@ derivative.update();
 double speed = derivative.velocity;     // 1st derivative
 double accel = derivative.acceleration; // 2nd
 double jerk  = derivative.jerk;         // 3rd
+### Movement phrase segmentation
+
+```cpp
+double energy = 0.0;
+puara_gestures::Segmenter phrase(&energy);
+phrase.onThreshold  = 0.1;
+phrase.offThreshold = 0.05;
+
+energy = shake.current_value();
+phrase.update();
+if (phrase.onset)  { /* gesture started */ }
+if (phrase.offset) { /* gesture ended, phrase.duration ms long */ }
 ```
 
 ## Utilities
