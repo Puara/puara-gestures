@@ -251,6 +251,7 @@ The `include/puara/utils` folder contains small helpers for sensor and data proc
 - `maprange.h` — scale one numeric range into another
 - `smooth.h` — moving average smoothing
 - `oneeuro.h` — 1€ filter: speed-adaptive smoothing for noisy interactive input
+- `peakdetector.h` — streaming local maxima/minima (peaks and troughs) with a noise guard
 - `threshold.h` — clamp values inside a range
 - `schmitttrigger.h` — two-threshold hysteresis gate for chatter-free on/off
 - `wrap.h` — angle wrapping utilities
