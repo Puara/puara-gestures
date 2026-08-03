@@ -17,6 +17,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 - `Rhythm` — tempo, frequency, figure/subdivision and beat/bar tracking from discrete inputs over time.
 - `Envelope` — amplitude/energy follower with separate attack and release for any 1D signal.
 - `Impact` — percussive strike detection with intensity from a magnitude signal.
+- `Breath` — wind-controller features (envelope, blowing gate, tonguing, blow/draw) from a pressure sensor.
 - `utils/` — reusable helpers for smoothing, thresholds, mapping, timing, and sensor support.
 
 ## Why it is useful
@@ -35,6 +36,7 @@ Instead of reading raw acceleration or touch values, you can get:
 - rhythmic features like tempo, subdivision and beat position from repeated inputs
 - a smooth loudness-style envelope from any energy or motion signal
 - percussive strikes with a velocity-like intensity, one trigger per hit
+- breath control: loudness envelope, note on/off, tonguing and blow/draw
 
 ## Quick examples
 
@@ -183,6 +185,21 @@ impact.update(readAccelerationMagnitude());
 if (impact.strike) {
     triggerNote(impact.intensity); // one note-on per hit, with velocity
 }
+### Breath / wind control
+
+```cpp
+double pressure_raw = 0.0;
+puara_gestures::Breath breath(&pressure_raw);
+breath.onThreshold  = 0.1;
+breath.offThreshold = 0.05;
+breath.articulation = 0.15; // sharp-rise threshold for tonguing
+
+pressure_raw = readPressureSensor();
+breath.update();
+double loudness = breath.pressure; // smooth envelope
+if (breath.onset)   { /* note on */ }
+if (breath.tongued) { /* re-articulate */ }
+if (breath.ended)   { /* note off */ }
 ```
 
 ## Utilities
