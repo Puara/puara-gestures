@@ -31,6 +31,7 @@ add_executable(test_descriptors
  test_descriptors.cpp
  descriptors/rhythm.cpp
  descriptors/envelope.cpp
+ descriptors/impact.cpp
  ../3rdparty/IMU_Sensor_Fusion/imu_orientation.cpp
 )
 target_compile_features(test_descriptors PRIVATE cxx_std_20)

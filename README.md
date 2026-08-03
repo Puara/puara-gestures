@@ -13,6 +13,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 - `Button` — tap, double-tap, hold and press tracking from digital button input.
 - `Rhythm` — tempo, frequency, figure/subdivision and beat/bar tracking from discrete inputs over time.
 - `Envelope` — amplitude/energy follower with separate attack and release for any 1D signal.
+- `Impact` — percussive strike detection with intensity from a magnitude signal.
 - `utils/` — reusable helpers for smoothing, thresholds, mapping, timing, and sensor support.
 
 ## Why it is useful
@@ -27,6 +28,7 @@ Instead of reading raw acceleration or touch values, you can get:
 - button interactions like taps and holds
 - rhythmic features like tempo, subdivision and beat position from repeated inputs
 - a smooth loudness-style envelope from any energy or motion signal
+- percussive strikes with a velocity-like intensity, one trigger per hit
 
 ## Quick examples
 
@@ -122,6 +124,18 @@ envelope.rectify = true; // follow |value| of a bipolar signal
 
 envelope.update(readAccelerationMagnitude());
 double loudness = envelope.current_value();
+### Impact / strike detection
+
+```cpp
+puara_gestures::Impact impact;
+impact.threshold = 2.0;        // magnitude to fire a strike
+impact.releaseThreshold = 0.8; // must fall below this to re-arm
+impact.minInterval = 30;       // ms refractory (0 = hysteresis only)
+
+impact.update(readAccelerationMagnitude());
+if (impact.strike) {
+    triggerNote(impact.intensity); // one note-on per hit, with velocity
+}
 ```
 
 ## Utilities
