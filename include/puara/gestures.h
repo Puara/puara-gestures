@@ -14,6 +14,7 @@
 #include <puara/descriptors/envelope.h>
 #include <puara/descriptors/impact.h>
 #include <puara/descriptors/heading.h>
+#include <puara/descriptors/derivative.h>
 #include <puara/descriptors/jab.h>
 #include <puara/descriptors/rhythm.h>
 #include <puara/descriptors/multitouch.h>

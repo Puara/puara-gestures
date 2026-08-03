@@ -18,6 +18,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 - `Envelope` — amplitude/energy follower with separate attack and release for any 1D signal.
 - `Impact` — percussive strike detection with intensity from a magnitude signal.
 - `Breath` — wind-controller features (envelope, blowing gate, tonguing, blow/draw) from a pressure sensor.
+- `Derivative` — velocity, acceleration and jerk from a continuous position signal.
 - `utils/` — reusable helpers for smoothing, thresholds, mapping, timing, and sensor support.
 
 ## Why it is useful
@@ -37,6 +38,7 @@ Instead of reading raw acceleration or touch values, you can get:
 - a smooth loudness-style envelope from any energy or motion signal
 - percussive strikes with a velocity-like intensity, one trigger per hit
 - breath control: loudness envelope, note on/off, tonguing and blow/draw
+- velocity, acceleration and jerk from any position-like sensor
 
 ## Quick examples
 
@@ -200,6 +202,17 @@ double loudness = breath.pressure; // smooth envelope
 if (breath.onset)   { /* note on */ }
 if (breath.tongued) { /* re-articulate */ }
 if (breath.ended)   { /* note off */ }
+### Derivative (velocity / jerk)
+
+```cpp
+double position = 0.0;
+puara_gestures::Derivative derivative(&position);
+
+position = readSlider();   // smooth the input first for musical results
+derivative.update();
+double speed = derivative.velocity;     // 1st derivative
+double accel = derivative.acceleration; // 2nd
+double jerk  = derivative.jerk;         // 3rd
 ```
 
 ## Utilities
