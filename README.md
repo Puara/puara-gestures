@@ -148,6 +148,7 @@ The `include/puara/utils` folder contains small helpers for sensor and data proc
 - `smooth.h` — moving average smoothing
 - `oneeuro.h` — 1€ filter: speed-adaptive smoothing for noisy interactive input
 - `threshold.h` — clamp values inside a range
+- `schmitttrigger.h` — two-threshold hysteresis gate for chatter-free on/off
 - `wrap.h` — angle wrapping utilities
 - `discretizer.h` — detect value changes
 - `circularbuffer.h` — fixed-size history storage
