@@ -13,6 +13,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 - `Tilt_Roll` — fast roll/tilt computation using accelerometer data only.
 - `TouchArrayGestureDetector` — brush/rub and swipe-style touch features for sensor arrays.
 - `MultiTouch` — pinch/spread (scale), twist (rotation) and pan from two touch positions.
+- `Ribbon` — 1D touch-strip gestures: position, slide velocity/direction, and taps.
 - `Button` — tap, double-tap, hold and press tracking from digital button input.
 - `Rhythm` — tempo, frequency, figure/subdivision and beat/bar tracking from discrete inputs over time.
 - `Envelope` — amplitude/energy follower with separate attack and release for any 1D signal.
@@ -36,6 +37,7 @@ Instead of reading raw acceleration or touch values, you can get:
 - a compass heading that stays stable even when the device is tilted
 - touch brush/rub metrics
 - pinch, twist and pan from two-finger touch positions
+- ribbon/strip gestures: position, glissando speed and taps
 - button interactions like taps and holds
 - rhythmic features like tempo, subdivision and beat position from repeated inputs
 - a smooth loudness-style envelope from any energy or motion signal
@@ -137,6 +139,18 @@ touch.update();
 double zoom = touch.scale;    // pinch/spread factor (1.0 = reference)
 double dial = touch.rotation; // twist since anchor, radians
 auto   xy   = touch.center;   // midpoint (pan)
+### Ribbon / touch strip
+
+```cpp
+puara_gestures::Ribbon ribbon;
+
+bool touched = ribbonTouched();
+double pos = ribbonPosition(); // e.g. 0..1
+ribbon.update(pos, touched);
+
+double pitch = ribbon.position;  // absolute position
+double slide = ribbon.velocity;  // glissando speed
+if (ribbon.tap) triggerNote();   // quick, short touch
 ```
 
 ### Button interaction
