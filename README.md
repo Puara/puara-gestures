@@ -12,6 +12,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 - `Heading` — tilt-compensated compass heading (yaw) from accelerometer + magnetometer.
 - `Tilt_Roll` — fast roll/tilt computation using accelerometer data only.
 - `TouchArrayGestureDetector` — brush/rub and swipe-style touch features for sensor arrays.
+- `MultiTouch` — pinch/spread (scale), twist (rotation) and pan from two touch positions.
 - `Button` — tap, double-tap, hold and press tracking from digital button input.
 - `Rhythm` — tempo, frequency, figure/subdivision and beat/bar tracking from discrete inputs over time.
 - `Envelope` — amplitude/energy follower with separate attack and release for any 1D signal.
@@ -29,6 +30,7 @@ Instead of reading raw acceleration or touch values, you can get:
 - rotation speed and full-turn counts from a gyroscope
 - a compass heading that stays stable even when the device is tilted
 - touch brush/rub metrics
+- pinch, twist and pan from two-finger touch positions
 - button interactions like taps and holds
 - rhythmic features like tempo, subdivision and beat position from repeated inputs
 - a smooth loudness-style envelope from any energy or motion signal
@@ -109,6 +111,22 @@ puara_gestures::Tilt_Roll simple;
 simple.update(0.0, 0.0, 1.0);
 double roll = simple.current_roll_value();
 double tilt = simple.current_tilt_value();
+```
+
+### Multi-touch pinch / twist
+
+```cpp
+puara_gestures::Coord2D finger1{}, finger2{};
+puara_gestures::MultiTouch touch(&finger1, &finger2);
+
+// touch.anchor(); // call when a new two-finger gesture starts
+finger1 = readTouch(0);
+finger2 = readTouch(1);
+touch.update();
+
+double zoom = touch.scale;    // pinch/spread factor (1.0 = reference)
+double dial = touch.rotation; // twist since anchor, radians
+auto   xy   = touch.center;   // midpoint (pan)
 ```
 
 ### Button interaction
