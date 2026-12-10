@@ -50,6 +50,7 @@ add_executable(test_descriptors
  descriptors/stillness.cpp
  descriptors/freefall.cpp
  descriptors/ribbon.cpp
+ descriptors/pointer.cpp
  ../3rdparty/IMU_Sensor_Fusion/imu_orientation.cpp
 )
 target_compile_features(test_descriptors PRIVATE cxx_std_20)
