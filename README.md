@@ -103,6 +103,8 @@ gyro_z = readGyroZ();
 spin.update();
 double speed = spin.velocity; // signed rate
 long turns   = spin.turns;    // completed full turns
+```
+
 ### Compass heading (tilt-compensated)
 
 ```cpp
@@ -139,6 +141,8 @@ touch.update();
 double zoom = touch.scale;    // pinch/spread factor (1.0 = reference)
 double dial = touch.rotation; // twist since anchor, radians
 auto   xy   = touch.center;   // midpoint (pan)
+```
+
 ### Ribbon / touch strip
 
 ```cpp
@@ -185,6 +189,8 @@ double freq  = rhythm.frequency;    // Hz
 double fig   = rhythm.figure;       // 1 = beat, 0.5 = eighth, 2 = half note
 int    sub   = rhythm.subdivision;  // 2 = eighths, 3 = triplet, 4 = sixteenths
 unsigned beat = rhythm.beat;        // beat position inside the bar
+```
+
 ### Envelope follower
 
 ```cpp
@@ -195,6 +201,8 @@ envelope.rectify = true; // follow |value| of a bipolar signal
 
 envelope.update(readAccelerationMagnitude());
 double loudness = envelope.current_value();
+```
+
 ### Impact / strike detection
 
 ```cpp
@@ -207,6 +215,8 @@ impact.update(readAccelerationMagnitude());
 if (impact.strike) {
     triggerNote(impact.intensity); // one note-on per hit, with velocity
 }
+```
+
 ### Breath / wind control
 
 ```cpp
@@ -222,6 +232,8 @@ double loudness = breath.pressure; // smooth envelope
 if (breath.onset)   { /* note on */ }
 if (breath.tongued) { /* re-articulate */ }
 if (breath.ended)   { /* note off */ }
+```
+
 ### Derivative (velocity / jerk)
 
 ```cpp
@@ -233,6 +245,8 @@ derivative.update();
 double speed = derivative.velocity;     // 1st derivative
 double accel = derivative.acceleration; // 2nd
 double jerk  = derivative.jerk;         // 3rd
+```
+
 ### Movement phrase segmentation
 
 ```cpp
@@ -245,6 +259,8 @@ energy = shake.current_value();
 phrase.update();
 if (phrase.onset)  { /* gesture started */ }
 if (phrase.offset) { /* gesture ended, phrase.duration ms long */ }
+```
+
 ### Stillness detection
 
 ```cpp
@@ -256,6 +272,8 @@ stillness.settleTime = 500;  // ms of quiet before "settled"
 activity = shake.current_value();
 stillness.update();
 if (stillness.settled) snapshotPose();
+```
+
 ### Free-fall detection
 
 ```cpp

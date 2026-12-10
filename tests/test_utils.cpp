@@ -515,6 +515,8 @@ TEST_CASE("OneEuro rejects jitter more than it delays fast motion", "[utils][one
         fast.filter(value, 0.01);
     }
     REQUIRE(fast.current_value == Approx(value).margin(2.0));
+}
+
 TEST_CASE("SchmittTrigger switches with hysteresis and reports edges", "[utils][schmitt]")
 {
     SchmittTrigger gate{0.3, 0.7};  // low, high
@@ -563,6 +565,8 @@ TEST_CASE("SchmittTrigger rejects chatter around a single level", "[utils][schmi
     }
     REQUIRE(transitions == 0);
     REQUIRE(gate.state == true);
+}
+
 TEST_CASE("PeakDetector finds peaks and troughs as the signal turns", "[utils][peak]")
 {
     PeakDetector detector;  // delta 0
@@ -603,6 +607,8 @@ TEST_CASE("PeakDetector delta rejects small wiggles", "[utils][peak]")
     detector.update(4.0);
     REQUIRE(detector.peak == true);
     REQUIRE(detector.peakValue == Approx(6.0));
+}
+
 TEST_CASE("Normalizer auto-ranges a signal to 0..1", "[utils][normalizer]")
 {
     Normalizer norm;  // outputs 0..1, expand-only
