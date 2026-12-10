@@ -241,7 +241,9 @@ inline Quaternion fromW3C(double alphaDeg, double betaDeg, double gammaDeg)
  * void onAlignReleased() { pointer.endAlign(); }
  * @endcode
  *
- * Header-only, doubles only, no allocation.
+ * Header-only, doubles only, no allocation. The guide in docs/pointer.md
+ * explains the frames, the calibration and the parallax correction in more
+ * detail.
  *
  * @ingroup puara_gestures_descriptors
  */

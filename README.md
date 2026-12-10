@@ -322,6 +322,8 @@ if (screen.update(pointer.direction) && screen.inside) {
 }
 ```
 
+The [pointer guide](docs/pointer.md) explains the frames, the calibration gestures, the parallax of an off-centre seat and the 2D outputs.
+
 ## Utilities
 
 The `include/puara/utils` folder contains small helpers for sensor and data processing tasks.
@@ -338,6 +340,11 @@ The `include/puara/utils` folder contains small helpers for sensor and data proc
 - `wrap.h` — angle wrapping utilities
 - `discretizer.h` — detect value changes
 - `circularbuffer.h` — fixed-size history storage
+
+## Documentation
+
+- API reference (Doxygen, built from `main`): https://puara.github.io/puara-gestures/
+- [Pointing at a dome or a screen](docs/pointer.md): conventions, calibration and projection for `Pointer`, `PointerSphere` and `PointerPlane`.
 
 ## Build
 
