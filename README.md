@@ -183,6 +183,7 @@ rhythm.timeSignatureNumerator = 4;
 // tap the same discrete input over time (e.g. a button)
 tap = readDigitalInput();
 rhythm.update();
+// or rhythm.update(value, timeMs) with timestamps from your own clock
 
 double tempo = rhythm.tempo;        // BPM
 double freq  = rhythm.frequency;    // Hz
