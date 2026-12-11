@@ -31,7 +31,10 @@ jobs:
      - name: generate
        uses: puara/actions/puara-gestures/compile-arduino-library@main
 
+  # Only a push to main publishes the generated library. Every other branch
+  # runs generate, lint and compile as checks and stops there.
   push-arduino-library:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     needs: [compile-arduino-library, lint-arduino-library]
     steps:
