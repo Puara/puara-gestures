@@ -23,6 +23,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 - `Segmenter` — split an activity signal into movement phrases (onset/offset + duration).
 - `Stillness` — detect held-still moments and how long they last, from an activity signal.
 - `Freefall` — detect free-fall (near-weightless) moments and their duration from acceleration.
+- `Pointer`, `PointerSphere` and `PointerPlane`: where a handheld device points (from a quaternion or the W3C angles of a phone browser), calibrated in use, and where that lands on a dome or a screen.
 - `utils/` — reusable helpers for smoothing, thresholds, mapping, timing, and sensor support.
 
 ## Why it is useful
@@ -47,6 +48,7 @@ Instead of reading raw acceleration or touch values, you can get:
 - phrase boundaries (gesture start/end and duration) from an activity signal
 - held-still detection with a settle time, to freeze or snapshot on stillness
 - free-fall detection for throw-, catch- or drop-activated gestures
+- a pointing direction that stays on target without a magnetometer, and the cursor position on a dome or a screen
 
 ## Quick examples
 
@@ -288,6 +290,41 @@ if (freefall.onset)  { /* dropped */ }
 if (freefall.landed) { /* caught / landed, freefall.fallTime = ms */ }
 ```
 
+### Pointing at a dome or a screen
+
+```cpp
+puara_gestures::Pointer pointer;
+pointer.smoothing = 0.05; // seconds
+
+// From a phone browser's deviceorientation event (alpha, beta, gamma in degrees)
+// or from a fusion filter with pointer.update(quaternion, dt).
+pointer.updateW3C(alpha, beta, gamma, dt);
+
+// Calibration gestures: "I point at the front now", or hold, point at the
+// frozen cursor and let go.
+pointer.center(0.0);
+pointer.beginAlign();
+pointer.endAlign();
+
+puara_gestures::PointerSphere dome;
+dome.radius = 9.0;
+dome.eye = {0.0, -3.0, -1.0}; // the user's seat, relative to the dome centre
+dome.fov = 210.0;
+if (dome.update(pointer.direction)) {
+    drawCursor(dome.fisheye.x, dome.fisheye.y); // domemaster position, [-1, 1]
+}
+
+puara_gestures::PointerPlane screen;
+screen.center = {0.0, 2.0, 0.0}; // 2 m in front of the user
+screen.width = 1.6;
+screen.height = 0.9;
+if (screen.update(pointer.direction) && screen.inside) {
+    drawCursor(screen.position.x, screen.position.y); // [-1, 1] across the screen
+}
+```
+
+The [pointer guide](docs/pointer.md) explains the frames, the calibration gestures, the parallax of an off-centre seat and the 2D outputs.
+
 ## Utilities
 
 The `include/puara/utils` folder contains small helpers for sensor and data processing tasks.
@@ -304,6 +341,11 @@ The `include/puara/utils` folder contains small helpers for sensor and data proc
 - `wrap.h` — angle wrapping utilities
 - `discretizer.h` — detect value changes
 - `circularbuffer.h` — fixed-size history storage
+
+## Documentation
+
+- API reference (Doxygen, built from `main`): https://puara.github.io/puara-gestures/
+- [Pointing at a dome or a screen](docs/pointer.md): conventions, calibration and projection for `Pointer`, `PointerSphere` and `PointerPlane`.
 
 ## Build
 

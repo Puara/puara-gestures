@@ -20,6 +20,7 @@
 #include <puara/descriptors/rhythm.h>
 #include <puara/descriptors/multitouch.h>
 #include <puara/descriptors/ribbon.h>
+#include <puara/descriptors/pointer.h>
 #include <puara/descriptors/roll.h>
 #include <puara/descriptors/segmenter.h>
 #include <puara/descriptors/shake.h>
