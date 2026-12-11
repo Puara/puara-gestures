@@ -45,7 +45,9 @@ namespace puara_gestures
    * monotonic clock as @ref Button
    * (`puara_gestures::utils::getCurrentTimeMicroseconds()`), which makes it
    * work identically whether `update()` is called from an Arduino `loop()`,
-   * a dedicated thread, or an ossia score process callback.
+   * a dedicated thread, or an ossia score process callback. The
+   * `update(value, timeMs)` overload takes the time from the caller, for
+   * recorded data, a host clock or tests.
    *
    * @warning Time-signature detection is a best-effort heuristic, not a
    * reliable meter tracker. Frequency, interval, period, tempo, figure and
@@ -190,7 +192,23 @@ public:
    */
   void update(int value)
   {
-    long currentTime = puara_gestures::utils::getCurrentTimeMicroseconds() / 1000LL;
+    update(
+        value,
+        static_cast<long>(puara_gestures::utils::getCurrentTimeMicroseconds() / 1000ULL));
+  }
+
+  /**
+   * @brief Update the rhythm detector from a direct input value at a given time.
+   *
+   * Same as `update(int)`, with the time of the sample given by the caller in
+   * milliseconds on any monotonic clock. Use it to analyse recorded data, to
+   * follow a host's own clock (an audio callback, a score transport) or to
+   * test the detector with exact timings.
+   * @param value Current discrete input value.
+   * @param timeMs Time of this sample in milliseconds.
+   */
+  void update(int value, long timeMs)
+  {
     onset = false;
 
     if(value >= threshold)
@@ -198,7 +216,7 @@ public:
       if(!active)
       {
         active = true;
-        registerOnset(currentTime);
+        registerOnset(timeMs);
       }
     }
     else
