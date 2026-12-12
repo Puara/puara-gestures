@@ -59,6 +59,9 @@ struct Simple_Orientation
  *   - yaw  = azimuth
  *   - pitch = elevation
  *   - r = distance
+ *
+ * Copying a Spherical copies the four values. The aliases of the copy refer
+ * to the copy's own fields.
  */
 struct Spherical
 {
@@ -69,6 +72,28 @@ struct Spherical
   double distance = 0.0;
   double& r = distance;
   double roll = 0.0;
+
+  Spherical() noexcept = default;
+
+  // The implicit copy would bind the aliases to the source object (#139).
+  // Copying the values only lets the default member initializers bind
+  // yaw, pitch and r to this object's fields.
+  Spherical(const Spherical& other) noexcept
+      : azimuth(other.azimuth)
+      , elevation(other.elevation)
+      , distance(other.distance)
+      , roll(other.roll)
+  {
+  }
+
+  Spherical& operator=(const Spherical& other) noexcept
+  {
+    azimuth = other.azimuth;
+    elevation = other.elevation;
+    distance = other.distance;
+    roll = other.roll;
+    return *this;
+  }
 };
 
 /**
