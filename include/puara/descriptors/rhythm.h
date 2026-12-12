@@ -281,6 +281,7 @@ public:
     subdivision = 1;
     beat = 0;
     bar = 0;
+    phase = 0.0;
   }
 
 private:
@@ -316,6 +317,7 @@ private:
       figure = 0.0;
       subdivision = 1;
       beat = 0;
+      phase = 0.0;
       onsetsSinceBar = 1;
       return;
     }
