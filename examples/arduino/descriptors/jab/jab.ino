@@ -20,6 +20,7 @@
 // Open the Arduino Serial Plotter to see all jab scores as live curves.
 
 #include <Arduino.h>
+#include <boost-embedded-190.h>
 #include <puara-gestures.h>
 
 // --- Jab 1D (tied mode) ---

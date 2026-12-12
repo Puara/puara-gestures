@@ -12,12 +12,12 @@
 // Open the Arduino Serial Plotter to see tilt in radians and degrees.
 
 #include <Arduino.h>
+#include <boost-embedded-190.h>
 #include <puara-gestures.h>
 
 puara_gestures::Tilt tilt;
 puara_gestures::Imu9Axis imu;
 
-const float RAD_TO_DEG = 57.2958;
 unsigned long lastTime  = 0;
 
 void setup() {
