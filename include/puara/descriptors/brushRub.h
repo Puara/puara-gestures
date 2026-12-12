@@ -59,9 +59,16 @@ public:
   const double* tied_data{nullptr};
 
   /**
-   * @brief Resets the feature value to its default state.
+   * @brief Resets the feature value and the integrator history to 0.
+   *
+   * The next movement then starts from rest, in either direction.
    */
-  void reset() { value = 0; }
+  void reset()
+  {
+    value = 0;
+    integrator.current_value = 0;
+    integrator.old_value = 0;
+  }
 
   double prevValue{};
 
@@ -81,7 +88,9 @@ public:
       if(++counter < 10.0)
         return;
 
-      if(value < 0.001)
+      // Brush is signed. Comparing the absolute value lets a negative brush
+      // decay like a positive one.
+      if(std::abs(value) < 0.001)
         reset();
       else
         integrate(delta);
