@@ -78,6 +78,7 @@ if(jab3d.triggered())
 {
   int axis = jab3d.strongest(); // 0 X, 1 Y, 2 Z: the axis that jabbed hardest
 }
+double total = jab3d.magnitude(); // sqrt(x^2 + y^2 + z^2) while a jab lasts, then 0
 ```
 
 ### 3D Shake

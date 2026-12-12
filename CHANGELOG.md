@@ -19,4 +19,8 @@ Projects that need the earlier behaviour can stay on v0.2.0, or on commit `30eaf
 ### Added
 
 - `Jab`: `trigger` (true only on the update where a jab starts), `direction`, `intensity` (largest range of the last jab), `count`, `minInterval` (milliseconds between two jabs), `window()` (window length in samples, 10 by default), `reset()` and `update(value, timeMs)` for recorded data or a host clock.
-- `Jab2D` and `Jab3D`: `update(reading, timeMs)`, `window()`, `minInterval()`, `triggered()`, `strongest()` (the axis that jabbed hardest on the last update) and `reset()`.
+- `Jab2D` and `Jab3D`: `update(reading, timeMs)`, `window()`, `minInterval()`, `triggered()`, `strongest()` (the axis that jabbed hardest on the last update), `magnitude()` (sqrt of the summed squares of the per-axis values, one value for a jab in any direction, #49) and `reset()`.
+
+### Removed
+
+- `Jab2D::frequency()` and `Jab3D::frequency()`. They were declared without a definition, so any call failed at link time.

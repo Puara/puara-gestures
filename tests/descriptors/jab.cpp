@@ -101,6 +101,42 @@ TEST_CASE("Jab waits minInterval before re-arming", "[descriptors][jab]")
   CHECK(jab.count == 2);
 }
 
+TEST_CASE("Jab ignores a jab that came during minInterval", "[descriptors][jab]")
+{
+  Jab jab;
+  jab.threshold = 2.0;
+  jab.window(4);
+  jab.minInterval = 500;
+
+  jab.update(0.0, 0);
+  jab.update(3.0, 100);
+  REQUIRE(jab.count == 1);
+  for(long t = 200; t <= 500; t += 100)
+    jab.update(0.0, t);
+  CHECK(jab.current_value() == Catch::Approx(0.0));
+
+  // A second jab inside the 500 ms is ignored.
+  jab.update(3.0, 550);
+  CHECK_FALSE(jab.trigger);
+
+  // The interval ends while that jab is still in the window. Only rest
+  // samples follow, so nothing may fire.
+  for(long t = 600; t <= 900; t += 50)
+  {
+    jab.update(0.0, t);
+    CHECK_FALSE(jab.trigger);
+    CHECK(jab.current_value() == Catch::Approx(0.0));
+  }
+  CHECK(jab.count == 1);
+  CHECK(jab.direction == 1);
+
+  // The window is quiet again, and the next jab fires.
+  jab.update(3.0, 950);
+  CHECK(jab.trigger);
+  CHECK(jab.direction == 1);
+  CHECK(jab.count == 2);
+}
+
 TEST_CASE("Jab reset clears the outputs and the window", "[descriptors][jab]")
 {
   Jab jab;
@@ -207,4 +243,53 @@ TEST_CASE("Jab3D on recorded IMU data fires one trigger per jab", "[descriptors]
   // Every trigger was counted once, and the recording does contain jabs.
   CHECK(triggers == jab3d.x.count + jab3d.y.count + jab3d.z.count);
   CHECK(triggers > 0);
+}
+
+TEST_CASE("Jab2D and Jab3D report the magnitude of the jab", "[descriptors][jab]")
+{
+  puara_gestures::Jab2D jab2d;
+  jab2d.threshold(1);
+  CHECK(jab2d.magnitude() == 0.0);
+  jab2d.update(0.0, 0.0);
+  jab2d.update(3.0, -4.0);
+  CHECK(jab2d.magnitude() == Catch::Approx(5.0).margin(1e-12));
+
+  puara_gestures::Jab3D jab3d;
+  jab3d.threshold(1);
+  jab3d.update(0.0, 0.0, 0.0);
+  jab3d.update(2.0, -3.0, 6.0);
+  CHECK(jab3d.magnitude() == Catch::Approx(7.0).margin(1e-12));
+
+  // An axis below the threshold keeps a value of 0 and adds nothing.
+  puara_gestures::Jab3D oneAxis;
+  oneAxis.threshold(1);
+  oneAxis.update(0.0, 0.0, 0.0);
+  oneAxis.update(0.0, 0.5, 4.0);
+  CHECK(oneAxis.magnitude() == Catch::Approx(4.0).margin(1e-12));
+
+  // Once the jab has left the window, the magnitude is back to 0.
+  for(int i = 0; i < 10; i++)
+    oneAxis.update(0.0, 0.0, 0.0);
+  CHECK(oneAxis.magnitude() == 0.0);
+}
+
+TEST_CASE("Jab keeps a fractional threshold", "[descriptors][jab]")
+{
+  // A range of 1.2 stays below a threshold of 1.5. With an integer threshold
+  // the 1.5 became 1 and the range counted as a jab.
+  puara_gestures::Jab jab;
+  jab.threshold = 1.5;
+  jab.update(0.0);
+  CHECK(jab.update(1.2) == 0.0);
+  CHECK(jab.update(1.8) == Catch::Approx(1.8).margin(1e-12));
+
+  puara_gestures::Jab2D jab2d;
+  jab2d.threshold(1.5);
+  jab2d.update(0.0, 0.0);
+  jab2d.update(1.2, 1.2);
+  CHECK(jab2d.magnitude() == 0.0);
+
+  puara_gestures::Jab3D jab3d;
+  jab3d.threshold(1.5);
+  CHECK(jab3d.x.threshold == 1.5);
 }

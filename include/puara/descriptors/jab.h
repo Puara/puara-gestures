@@ -11,6 +11,8 @@
 #include <puara/structs.h>
 #include <puara/utils.h>
 
+#include <cmath>
+
 namespace puara_gestures
 {
 
@@ -162,7 +164,10 @@ public:
       const bool intervalElapsed
           = (minInterval == 0)
             || (static_cast<unsigned long>(timeMs - lastJabTime) >= minInterval);
-      if(!active && intervalElapsed)
+      // Re-arm only on a quiet window. A jab that came during minInterval
+      // can still be in the window when the interval ends, and it would
+      // otherwise fire late, on a rest sample, with the wrong direction.
+      if(range <= threshold && intervalElapsed)
         armed = true;
     }
 
@@ -407,13 +412,6 @@ public:
   }
 
   /**
-   * @brief Adjust the detector frequency or smoothing behavior.
-   * @param freq Frequency value to apply.
-   * @return The frequency value that was set.
-   */
-  double frequency(double freq);
-
-  /**
    * @brief Get the current per-axis jab values.
    * @return For each axis, its range signed by its direction while it jabs, 0 otherwise.
    */
@@ -423,6 +421,21 @@ public:
     answer.x = x.current_value();
     answer.y = y.current_value();
     return answer;
+  }
+
+  /**
+   * @brief Get the resultant magnitude of the X and Y jab values.
+   *
+   * Combines the two per-axis values into one, sqrt(x^2 + y^2), for a jab in
+   * any direction of the plane (a diagonal jab scores higher than either of
+   * its axes alone). It is 0 once no axis is jabbing.
+   * @return The length of the 2D jab vector.
+   */
+  double magnitude() const
+  {
+    const double jx = x.current_value();
+    const double jy = y.current_value();
+    return std::sqrt(jx * jx + jy * jy);
   }
 
   /**
@@ -593,13 +606,6 @@ public:
   }
 
   /**
-   * @brief Adjust the detector frequency or smoothing behavior.
-   * @param freq Frequency value to apply.
-   * @return The frequency value that was set.
-   */
-  double frequency(double freq);
-
-  /**
    * @brief Get the current per-axis jab values.
    * @return For each axis, its range signed by its direction while it jabs, 0 otherwise.
    */
@@ -610,6 +616,21 @@ public:
     answer.y = y.current_value();
     answer.z = z.current_value();
     return answer;
+  }
+
+  /**
+   * @brief Get the resultant magnitude of the X, Y and Z jab values.
+   *
+   * Combines the three per-axis values into one, sqrt(x^2 + y^2 + z^2), for
+   * a jab in any direction. It is 0 once no axis is jabbing.
+   * @return The length of the 3D jab vector.
+   */
+  double magnitude() const
+  {
+    const double jx = x.current_value();
+    const double jy = y.current_value();
+    const double jz = z.current_value();
+    return std::sqrt(jx * jx + jy * jy + jz * jz);
   }
 
   /**
