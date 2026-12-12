@@ -381,3 +381,161 @@ TEST_CASE("Pointer and PointerSphere align on a dome point", "[descriptors][poin
   CHECK(dome.azimuth == Catch::Approx(30.0));
   CHECK(dome.elevation == Catch::Approx(40.0));
 }
+
+TEST_CASE("pointer_math conjugate, perpendicular and zero quaternions",
+          "[descriptors][pointer]")
+{
+  Quaternion q = normalize(Quaternion{0.5, -0.1, 0.7, 0.3});
+  Quaternion c = conjugate(q);
+  CHECK(c.w == Catch::Approx(q.w));
+  CHECK(c.x == Catch::Approx(-q.x));
+  CHECK(c.y == Catch::Approx(-q.y));
+  CHECK(c.z == Catch::Approx(-q.z));
+
+  // A unit quaternion times its conjugate is the identity, and the conjugate
+  // undoes the rotation.
+  Quaternion id = multiply(q, c);
+  CHECK(id.w == Catch::Approx(1.0));
+  CHECK(id.x == Catch::Approx(0.0).margin(1e-12));
+  CHECK(id.y == Catch::Approx(0.0).margin(1e-12));
+  CHECK(id.z == Catch::Approx(0.0).margin(1e-12));
+  Coord3D v{0.3, -0.4, 0.8};
+  Coord3D back = rotate(c, rotate(q, v));
+  CHECK(back.x == Catch::Approx(v.x).margin(1e-12));
+  CHECK(back.y == Catch::Approx(v.y).margin(1e-12));
+  CHECK(back.z == Catch::Approx(v.z).margin(1e-12));
+
+  // Both branches of perpendicular() (far from and close to the vertical).
+  const Coord3D dirs[] = {{0.0, 1.0, 0.0},
+                          normalize(Coord3D{1.0, 1.0, 0.5}),
+                          {0.0, 0.0, 1.0},
+                          {0.0, 0.0, -1.0},
+                          normalize(Coord3D{0.1, 0.2, -0.95})};
+  for(const Coord3D& d : dirs)
+  {
+    Coord3D p = perpendicular(d);
+    CHECK(norm(p) == Catch::Approx(1.0));
+    CHECK(dot(p, d) == Catch::Approx(0.0).margin(1e-12));
+  }
+
+  // A zero quaternion normalizes to the identity, so it is no rotation.
+  Quaternion zero = normalize(Quaternion{0.0, 0.0, 0.0, 0.0});
+  CHECK(zero.w == Catch::Approx(1.0));
+  CHECK(zero.x == Catch::Approx(0.0).margin(1e-12));
+  Pointer pointer;
+  pointer.updateW3C(-30.0, 10.0, 0.0);
+  pointer.setCalibration(Quaternion{0.0, 0.0, 0.0, 0.0});
+  checkDirection(pointer.direction, pointer.rawDirection);
+  checkDirection(pointer.current_value(), pointer.direction);
+}
+
+TEST_CASE("pointer_math slerp handles parallel and antiparallel vectors",
+          "[descriptors][pointer]")
+{
+  Coord3D a = direction(30.0, 20.0);
+
+  // Parallel and nearly parallel vectors.
+  checkDirection(slerp(a, a, 0.5), a);
+  Coord3D near = direction(30.5, 20.0);
+  Coord3D nearHalf = slerp(a, near, 0.5);
+  CHECK(norm(nearHalf) == Catch::Approx(1.0));
+  CHECK(angleBetween(a, nearHalf) == Catch::Approx(angleBetween(a, near) / 2.0).margin(1e-6));
+  checkDirection(slerp(a, near, 1.0), near);
+
+  // The general case keeps a constant angular speed.
+  checkDirection(slerp(direction(0.0, 0.0), direction(90.0, 0.0), 0.5), direction(45.0, 0.0));
+
+  // Antiparallel vectors turn about an axis perpendicular to both.
+  Coord3D opposite = scale(a, -1.0);
+  Coord3D half = slerp(a, opposite, 0.5);
+  CHECK(norm(half) == Catch::Approx(1.0));
+  CHECK(dot(half, a) == Catch::Approx(0.0).margin(1e-9));
+  CHECK(angleBetween(a, slerp(a, opposite, 0.25)) == Catch::Approx(45.0));
+  checkDirection(slerp(a, opposite, 0.0), a);
+  checkDirection(slerp(a, opposite, 1.0), opposite);
+
+  // Nearly antiparallel vectors still end on the target, along the great
+  // circle through both.
+  Coord3D almost = direction(211.0, -20.0);
+  REQUIRE(dot(a, almost) < -0.9995);
+  checkDirection(slerp(a, almost, 1.0), almost);
+  Coord3D almostHalf = slerp(a, almost, 0.5);
+  CHECK(angleBetween(a, almostHalf) == Catch::Approx(angleBetween(a, almost) / 2.0));
+  CHECK(angleBetween(almostHalf, almost) == Catch::Approx(angleBetween(a, almost) / 2.0));
+}
+
+TEST_CASE("Pointer alignment turns partly inside the fade band", "[descriptors][pointer]")
+{
+  // With alignFadeStart at 60 and alignFadeEnd at 80, the turn covers half
+  // of the azimuth difference at an elevation of 70, and the tilt does the
+  // rest.
+  Pointer pointer;
+  pointer.updateW3C(0.0, 70.0, 0.0);  // azimuth 0, elevation 70
+  Coord3D now = direction(0.0, 70.0);
+  Coord3D target = direction(60.0, 60.0);
+  pointer.alignTo(target);
+
+  auto turnThenTilt = [&](double turnDeg) {
+    Quaternion turn = yawRotation(turnDeg);
+    Coord3D turned = rotate(turn, now);
+    Coord3D axis = cross(turned, target);
+    Quaternion tilt = axisAngle(normalize(axis), std::atan2(norm(axis), dot(turned, target)));
+    return multiply(tilt, turn);
+  };
+  const Coord3D probes[] = {{1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}};
+  Quaternion expected = turnThenTilt(30.0);
+  for(const Coord3D& v : probes)
+  {
+    checkDirection(rotate(pointer.calibration(), v), rotate(expected, v));
+  }
+  // A full turn or no turn would give another calibration.
+  CHECK(angleBetween(rotate(pointer.calibration(), probes[0]), rotate(turnThenTilt(0.0), probes[0]))
+        > 5.0);
+  CHECK(angleBetween(rotate(pointer.calibration(), probes[0]), rotate(turnThenTilt(60.0), probes[0]))
+        > 5.0);
+  checkDirection(pointer.update(fromW3C(0.0, 70.0, 0.0)), target);
+}
+
+TEST_CASE("Pointer alignment with an empty fade band switches at alignFadeEnd",
+          "[descriptors][pointer]")
+{
+  // Below the switch the alignment is a full turn, so a level sweep stays level.
+  Pointer low;
+  low.alignFadeStart = 70.0;
+  low.alignFadeEnd = 70.0;
+  low.updateW3C(0.0, 10.0, 0.0);
+  low.alignTo(direction(50.0, 10.0));
+  low.updateW3C(-90.0, 10.0, 0.0);
+  CHECK(low.azimuth == Catch::Approx(140.0));
+  CHECK(low.elevation == Catch::Approx(10.0));
+
+  // At or above it the alignment only tilts, so the calibration is the
+  // shortest rotation between the two directions.
+  Pointer high;
+  high.alignFadeStart = 70.0;
+  high.alignFadeEnd = 70.0;
+  high.updateW3C(0.0, 70.0, 0.0);
+  high.alignTo(direction(90.0, 75.0));
+  const Quaternion& q = high.calibration();
+  double rotation = 2.0 * std::acos(pointer_math::clamp(std::fabs(q.w), 0.0, 1.0)) / deg;
+  CHECK(rotation == Catch::Approx(angleBetween(direction(0.0, 70.0), direction(90.0, 75.0))));
+}
+
+TEST_CASE("Pointer aligns onto the direction opposite to the device",
+          "[descriptors][pointer]")
+{
+  // The back camera points at the zenith, and the user declares that it
+  // points at the nadir. No turn applies, and the tilt is a half turn.
+  Pointer pointer;
+  pointer.axis = {0.0, 0.0, 1.0};
+  pointer.update(Quaternion{});
+  checkDirection(pointer.rawDirection, {0.0, 0.0, 1.0});
+  pointer.alignTo({0.0, 0.0, -1.0});
+  checkDirection(pointer.direction, {0.0, 0.0, -1.0});
+
+  // The calibration itself maps the device direction onto the target.
+  pointer.update(Quaternion{});
+  checkDirection(pointer.direction, {0.0, 0.0, -1.0});
+  const Quaternion& q = pointer.calibration();
+  CHECK(std::fabs(q.w) == Catch::Approx(0.0).margin(1e-9));
+}

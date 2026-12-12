@@ -41,7 +41,9 @@ namespace puara_gestures
    *
    * The hysteresis gate is deterministic; `duration` uses the library
    * monotonic clock. It behaves identically in an Arduino `loop()`, a thread,
-   * or an ossia score process. Header-only, doubles only, no STL/Boost.
+   * or an ossia score process. The `update(value, timeMs)` overload takes the
+   * time from the caller, for recorded data, a host clock, or tests.
+   * Header-only, doubles only, no STL/Boost.
    *
    * Example usage with tied data:
    * @code
@@ -123,7 +125,23 @@ public:
    */
   int update(double value)
   {
-    long now = puara_gestures::utils::getCurrentTimeMicroseconds() / 1000LL;
+    return Segmenter::update(
+        value, static_cast<long>(puara_gestures::utils::getCurrentTimeMilliseconds()));
+  }
+
+  /**
+   * @brief Update the segmenter from a direct activity value at a given time.
+   *
+   * Same as `update(double)`, with the time of the sample given by the caller
+   * in milliseconds on any monotonic clock. Use it to analyse recorded data,
+   * to follow a host's own clock (an audio callback, a score transport), or
+   * to test the segmenter with exact timings.
+   * @param value Current activity/energy level.
+   * @param timeMs Time of this sample in milliseconds.
+   * @return 1 while active, 0 otherwise.
+   */
+  int update(double value, long timeMs)
+  {
     onset = false;
     offset = false;
 
@@ -137,7 +155,8 @@ public:
         {
           active = true;
           onset = true;
-          startTime = now;
+          startTime = timeMs;
+          duration = 0.0;
           samples = 0;
           belowCount = 0;
         }
@@ -150,7 +169,7 @@ public:
     else
     {
       samples++;
-      duration = static_cast<double>(now - startTime);
+      duration = static_cast<double>(timeMs - startTime);
       // Waiting to confirm a phrase end.
       if(value <= offThreshold)
       {

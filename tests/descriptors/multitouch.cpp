@@ -78,3 +78,77 @@ TEST_CASE("MultiTouch ties external touch points", "[descriptors][multitouch]")
   MultiTouch untied;
   CHECK(untied.update() == 0);
 }
+
+TEST_CASE("MultiTouch keeps the twist continuous across the -pi/pi boundary",
+          "[descriptors][multitouch]")
+{
+  MultiTouch touch;
+  const double pi = std::acos(-1.0);
+  const double deg = pi / 180.0;
+  auto at = [deg](double degrees) {
+    return Coord2D{2.0 * std::cos(degrees * deg), 2.0 * std::sin(degrees * deg)};
+  };
+  const Coord2D origin{0.0, 0.0};
+
+  touch.update(origin, at(170.0));
+
+  // From 170 to -170 degrees is a 20 degree turn counterclockwise.
+  touch.update(origin, at(-170.0));
+  CHECK(touch.angle == Catch::Approx(-170.0 * deg).margin(1e-9));
+  CHECK(touch.rotationDelta == Catch::Approx(20.0 * deg).margin(1e-9));
+  CHECK(touch.rotation == Catch::Approx(20.0 * deg).margin(1e-9));
+
+  // And back is a 20 degree turn clockwise.
+  touch.update(origin, at(170.0));
+  CHECK(touch.rotationDelta == Catch::Approx(-20.0 * deg).margin(1e-9));
+  CHECK(touch.rotation == Catch::Approx(0.0).margin(1e-9));
+}
+
+TEST_CASE("MultiTouch tied constructor and current_value()", "[descriptors][multitouch]")
+{
+  Coord2D a{1.0, 1.0}, b{1.0, 3.0};
+  MultiTouch touch(&a, &b);
+  CHECK(touch.update() == 1);
+  CHECK(touch.distance == Catch::Approx(2.0).margin(1e-9));
+  CHECK(touch.current_value() == Catch::Approx(1.0).margin(1e-9));
+
+  b = Coord2D{1.0, 4.0};
+  CHECK(touch.update() == 1);
+  CHECK(touch.current_value() == Catch::Approx(1.5).margin(1e-9));
+  CHECK(touch.current_value() == Catch::Approx(touch.scale).margin(1e-12));
+}
+
+TEST_CASE("MultiTouch reset() behaves like a fresh object", "[descriptors][multitouch]")
+{
+  MultiTouch used;
+  used.update(Coord2D{0.0, 0.0}, Coord2D{2.0, 0.0});
+  used.update(Coord2D{0.0, 0.0}, Coord2D{0.0, 4.0});
+  REQUIRE(used.scale == Catch::Approx(2.0).margin(1e-9));
+
+  used.reset();
+  CHECK(used.distance == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.center.x == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.center.y == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.angle == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.scale == Catch::Approx(1.0).margin(1e-12));
+  CHECK(used.spread == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.rotation == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.distanceDelta == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.rotationDelta == Catch::Approx(0.0).margin(1e-12));
+
+  // The first update after the reset anchors again. Without the reset it
+  // would read as a scale of 0.5 and a quarter turn back.
+  MultiTouch fresh;
+  const Coord2D points[][2]
+      = {{{1.0, 0.0}, {2.0, 0.0}}, {{1.0, 0.0}, {1.0, 3.0}}, {{0.0, 0.0}, {-2.0, 0.0}}};
+  for(const auto& p : points)
+  {
+    used.update(p[0], p[1]);
+    fresh.update(p[0], p[1]);
+    CHECK(used.scale == Catch::Approx(fresh.scale).margin(1e-12));
+    CHECK(used.spread == Catch::Approx(fresh.spread).margin(1e-12));
+    CHECK(used.rotation == Catch::Approx(fresh.rotation).margin(1e-12));
+    CHECK(used.distanceDelta == Catch::Approx(fresh.distanceDelta).margin(1e-12));
+  }
+  CHECK(used.scale == Catch::Approx(2.0).margin(1e-9));
+}

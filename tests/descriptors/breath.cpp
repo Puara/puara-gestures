@@ -101,3 +101,75 @@ TEST_CASE("Breath ties external data", "[descriptors][breath]")
   Breath untied;
   CHECK(untied.update() == 0);
 }
+
+TEST_CASE("Breath takes Coord1D input, Coord1D ties and a tied constructor",
+          "[descriptors][breath]")
+{
+  Breath direct;
+  direct.attack = 1.0;
+  direct.onThreshold = 1.0;
+  CHECK(direct.update(Coord1D{-2.0}) == Catch::Approx(2.0).margin(1e-9));
+  CHECK(direct.polarity == -1);
+  CHECK(direct.raw == Catch::Approx(-2.0).margin(1e-9));
+
+  Coord1D reading{3.0};
+  Breath tiedCoord;
+  tiedCoord.attack = 1.0;
+  tiedCoord.onThreshold = 1.0;
+  CHECK(tiedCoord.tie(&reading) == 1);
+  CHECK(tiedCoord.update() == 1);
+  CHECK(tiedCoord.current_value() == Catch::Approx(3.0).margin(1e-9));
+  CHECK(tiedCoord.onset == true);
+
+  double pressure = 0.5;
+  Breath tied(&pressure);
+  tied.attack = 0.5;
+  CHECK(tied.update() == 1);
+  CHECK(tied.current_value() == Catch::Approx(0.25).margin(1e-9));
+}
+
+TEST_CASE("Breath reset() behaves like a fresh breath controller", "[descriptors][breath]")
+{
+  Breath used;
+  used.attack = 0.5;
+  used.release = 0.5;
+  used.onThreshold = 1.0;
+  used.offThreshold = 0.5;
+  used.articulation = 0.4;
+
+  // Leave the controller blowing, with a rising pressure.
+  used.update(4.0);
+  used.update(-4.0);
+  REQUIRE(used.active == true);
+
+  used.reset();
+  CHECK(used.pressure == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.raw == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.velocity == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.active == false);
+  CHECK(used.onset == false);
+  CHECK(used.ended == false);
+  CHECK(used.tongued == false);
+  CHECK(used.polarity == 0);
+  CHECK(used.attack == Catch::Approx(0.5));  // configuration kept
+
+  // Without the reset the envelope would start from 3 and the first sample
+  // would not be an onset.
+  Breath fresh;
+  fresh.attack = 0.5;
+  fresh.release = 0.5;
+  fresh.onThreshold = 1.0;
+  fresh.offThreshold = 0.5;
+  fresh.articulation = 0.4;
+  const double values[] = {2.0, 2.0, 4.0, 0.0, 0.0};
+  for(double v : values)
+  {
+    CHECK(used.update(v) == Catch::Approx(fresh.update(v)).margin(1e-12));
+    CHECK(used.velocity == Catch::Approx(fresh.velocity).margin(1e-12));
+    CHECK(used.active == fresh.active);
+    CHECK(used.onset == fresh.onset);
+    CHECK(used.ended == fresh.ended);
+    CHECK(used.tongued == fresh.tongued);
+    CHECK(used.polarity == fresh.polarity);
+  }
+}

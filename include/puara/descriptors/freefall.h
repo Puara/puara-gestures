@@ -32,7 +32,7 @@ namespace puara_gestures
    *   - `freefall` : true while the magnitude is at/below `threshold`;
    *   - `onset`    : true for one update when free-fall begins (the drop);
    *   - `landed`   : true for one update when it ends (caught/landed);
-   *   - `fallTime` : how long the current free-fall has lasted, in ms;
+   *   - `fallTime` : length of the current (or just-finished) fall, in ms;
    *   - `magnitude`: the acceleration magnitude last evaluated.
    *
    * Feed it a `Coord3D` acceleration (the magnitude is computed for you) or a
@@ -40,7 +40,10 @@ namespace puara_gestures
    * with acceleration in g, ~0.3 works well; scale up for m/s^2. The
    * free-fall test is deterministic; `fallTime` uses the library monotonic
    * clock. It behaves identically in an Arduino `loop()`, a thread, or an
-   * ossia score process. Header-only, doubles only, no STL/Boost.
+   * ossia score process. The `update(magnitude, timeMs)` and
+   * `update(accel, timeMs)` overloads take the time from the caller, for
+   * recorded data, a host clock, or tests. Header-only, doubles only, no
+   * STL/Boost.
    *
    * Example usage with tied data:
    * @code
@@ -103,7 +106,11 @@ public:
   bool onset = false;
   /** @brief True for one update when free-fall ends (landed/caught). */
   bool landed = false;
-  /** @brief Duration of the current free-fall in milliseconds (0 when not falling). */
+  /**
+   * @brief Length of the current free-fall in milliseconds. On the `landed`
+   * update it holds the length of the whole fall, and it keeps that value
+   * until the next onset.
+   */
   double fallTime = 0.0;
   /** @brief Acceleration magnitude last evaluated. */
   double magnitude = 0.0;
@@ -115,7 +122,23 @@ public:
    */
   double update(double mag)
   {
-    long now = puara_gestures::utils::getCurrentTimeMicroseconds() / 1000LL;
+    return Freefall::update(
+        mag, static_cast<long>(puara_gestures::utils::getCurrentTimeMilliseconds()));
+  }
+
+  /**
+   * @brief Update from a pre-computed acceleration magnitude at a given time.
+   *
+   * Same as `update(double)`, with the time of the sample given by the caller
+   * in milliseconds on any monotonic clock. Use it to analyse recorded data,
+   * to follow a host's own clock (an audio callback, a score transport), or
+   * to test the detector with exact timings.
+   * @param mag Current acceleration magnitude.
+   * @param timeMs Time of this sample in milliseconds.
+   * @return 1 while in free-fall, 0 otherwise.
+   */
+  double update(double mag, long timeMs)
+  {
     magnitude = mag;
     onset = false;
     landed = false;
@@ -126,18 +149,20 @@ public:
       {
         freefall = true;
         onset = true;
-        startTime = now;
+        startTime = timeMs;
       }
-      fallTime = static_cast<double>(now - startTime);
+      fallTime = static_cast<double>(timeMs - startTime);
     }
     else
     {
       if(freefall)
       {
+        // The fall ends at this sample. fallTime keeps its length until the
+        // next onset, as Segmenter keeps the duration of a finished phrase.
         landed = true;
+        fallTime = static_cast<double>(timeMs - startTime);
       }
       freefall = false;
-      fallTime = 0.0;
     }
     return freefall ? 1.0 : 0.0;
   }
@@ -149,9 +174,24 @@ public:
    */
   double update(Coord3D accel)
   {
+    return Freefall::update(
+        accel, static_cast<long>(puara_gestures::utils::getCurrentTimeMilliseconds()));
+  }
+
+  /**
+   * @brief Update from a `Coord3D` acceleration at a given time.
+   *
+   * Same as `update(Coord3D)`, with the time of the sample given by the
+   * caller in milliseconds on any monotonic clock.
+   * @param accel Acceleration vector.
+   * @param timeMs Time of this sample in milliseconds.
+   * @return 1 while in free-fall, 0 otherwise.
+   */
+  double update(Coord3D accel, long timeMs)
+  {
     double mag
         = std::sqrt(accel.x * accel.x + accel.y * accel.y + accel.z * accel.z);
-    return Freefall::update(mag);
+    return Freefall::update(mag, timeMs);
   }
 
   /**
@@ -163,7 +203,7 @@ public:
     if(tied_data != nullptr)
     {
       Freefall::update(*tied_data);
-      return 1;
+      return freefall ? 1 : 0;
     }
     else
     {

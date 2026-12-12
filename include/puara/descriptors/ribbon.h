@@ -105,7 +105,7 @@ public:
       dt = static_cast<double>(now - lastTime) / 1e6;
     }
     lastTime = now;
-    return process(pos, isTouched, dt, static_cast<long>(now / 1000ULL));
+    return process(pos, isTouched, dt, static_cast<double>(now) / 1000.0);
   }
 
   /**
@@ -121,8 +121,10 @@ public:
     {
       dt = 0.0;
     }
-    nowMsExplicit += static_cast<long>(dt * 1000.0);
-    return process(pos, isTouched, dt, nowMsExplicit);
+    // Accumulate in double: rounding each step to whole milliseconds made
+    // the clock run slow (1/60 s steps) and short holds read as taps.
+    explicitTimeMs += dt * 1000.0;
+    return process(pos, isTouched, dt, explicitTimeMs);
   }
 
   /**
@@ -142,14 +144,14 @@ public:
     release = false;
     tap = false;
     lastTime = 0;
-    nowMsExplicit = 0;
-    touchStartTime = 0;
+    explicitTimeMs = 0.0;
+    touchStartTime = 0.0;
     touchStartPosition = 0.0;
     travel = 0.0;
   }
 
 private:
-  double process(double pos, bool isTouched, double dt, long nowMs)
+  double process(double pos, bool isTouched, double dt, double nowMs)
   {
     onset = false;
     release = false;
@@ -184,7 +186,7 @@ private:
         // Lift: decide whether the whole touch was a quick tap.
         touched = false;
         release = true;
-        double heldMs = static_cast<double>(nowMs - touchStartTime);
+        double heldMs = nowMs - touchStartTime;
         if(heldMs <= tapMaxTime && travel <= tapMaxTravel)
         {
           tap = true;
@@ -197,8 +199,8 @@ private:
   }
 
   unsigned long long lastTime = 0;
-  long nowMsExplicit = 0;
-  long touchStartTime = 0;
+  double explicitTimeMs = 0.0;
+  double touchStartTime = 0.0;
   double touchStartPosition = 0.0;
   double travel = 0.0;
 };

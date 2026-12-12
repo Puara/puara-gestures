@@ -53,3 +53,52 @@ TEST_CASE("Envelope follower ties external data", "[descriptors][envelope]")
   Envelope untied;
   CHECK(untied.update() == 0);
 }
+
+TEST_CASE("Envelope follower takes Coord1D input, Coord1D ties and a tied constructor",
+          "[descriptors][envelope]")
+{
+  Envelope direct;
+  direct.attack = 0.5;
+  CHECK(direct.update(Coord1D{-8.0}) == Catch::Approx(4.0).margin(1e-9));
+
+  Coord1D reading{6.0};
+  Envelope tiedCoord;
+  tiedCoord.attack = 1.0;
+  CHECK(tiedCoord.tie(&reading) == 1);
+  CHECK(tiedCoord.update() == 1);
+  CHECK(tiedCoord.current_value() == Catch::Approx(6.0).margin(1e-9));
+
+  double motion = 2.0;
+  Envelope tied(&motion);
+  tied.attack = 0.25;
+  CHECK(tied.update() == 1);
+  CHECK(tied.current_value() == Catch::Approx(0.5).margin(1e-9));
+}
+
+TEST_CASE("Envelope follower reset() behaves like a fresh follower",
+          "[descriptors][envelope]")
+{
+  Envelope used;
+  used.attack = 0.5;
+  used.release = 0.25;
+  used.rectify = false;
+  used.update(10.0);
+  used.update(10.0);
+  REQUIRE(used.current_value() == Catch::Approx(7.5).margin(1e-9));
+
+  used.reset();
+  CHECK(used.current_value() == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.rectify == false);  // configuration kept
+
+  Envelope fresh;
+  fresh.attack = 0.5;
+  fresh.release = 0.25;
+  fresh.rectify = false;
+  const double values[] = {4.0, -4.0, 8.0};
+  for(double v : values)
+  {
+    CHECK(used.update(v) == Catch::Approx(fresh.update(v)).margin(1e-12));
+  }
+  // 0 -> 2 (attack), 2 -> 0.5 (release), 0.5 -> 4.25 (attack).
+  CHECK(used.current_value() == Catch::Approx(4.25).margin(1e-12));
+}

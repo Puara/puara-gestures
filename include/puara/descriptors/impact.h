@@ -42,7 +42,9 @@ namespace puara_gestures
    * Set `minInterval` to 0 to debounce purely by hysteresis (fully
    * deterministic, no timing). Otherwise timing uses the library monotonic
    * clock, so behaviour is identical in an Arduino `loop()`, a thread, or an
-   * ossia score process. Header-only, doubles only, no STL/Boost/allocation.
+   * ossia score process. The `update(value, timeMs)` overload takes the time
+   * from the caller, for recorded data, a host clock, or tests. Header-only,
+   * doubles only, no STL/Boost/allocation.
    *
    * @note Feed a *positive* signal. For a bipolar source (e.g. acceleration
    * around 0) pass its magnitude, or rectify it first with an @ref Envelope.
@@ -122,7 +124,23 @@ public:
    */
   double update(double value)
   {
-    long now = puara_gestures::utils::getCurrentTimeMicroseconds() / 1000LL;
+    return Impact::update(
+        value, static_cast<long>(puara_gestures::utils::getCurrentTimeMilliseconds()));
+  }
+
+  /**
+   * @brief Update the detector from a direct magnitude value at a given time.
+   *
+   * Same as `update(double)`, with the time of the sample given by the caller
+   * in milliseconds on any monotonic clock. Use it to analyse recorded data,
+   * to follow a host's own clock (an audio callback, a score transport), or
+   * to test the detector with exact timings.
+   * @param value Current positive magnitude input.
+   * @param timeMs Time of this sample in milliseconds.
+   * @return The current `intensity` (peak of the ongoing/last strike).
+   */
+  double update(double value, long timeMs)
+  {
     strike = false;
 
     if(armed)
@@ -132,7 +150,7 @@ public:
         strike = true;
         count++;
         intensity = value;
-        lastStrikeTime = now;
+        lastStrikeTime = timeMs;
         armed = false;
         active = true;
       }
@@ -145,7 +163,7 @@ public:
         intensity = value;
       }
       bool intervalElapsed = (minInterval == 0)
-          || (static_cast<unsigned long>(now - lastStrikeTime) >= minInterval);
+          || (static_cast<unsigned long>(timeMs - lastStrikeTime) >= minInterval);
       if(value < releaseThreshold && intervalElapsed)
       {
         armed = true;

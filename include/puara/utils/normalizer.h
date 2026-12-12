@@ -76,6 +76,7 @@ public:
   Normalizer(double outMinValue, double outMaxValue) noexcept
   : outMin(outMinValue)
   , outMax(outMaxValue)
+  , current_value(outMinValue)
   {
   }
 

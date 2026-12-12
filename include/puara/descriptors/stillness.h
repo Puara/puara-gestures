@@ -39,7 +39,9 @@ namespace puara_gestures
    *
    * The still test is deterministic; `stillTime`/`settled` use the library
    * monotonic clock. It behaves identically in an Arduino `loop()`, a thread,
-   * or an ossia score process. Header-only, doubles only, no STL/Boost.
+   * or an ossia score process. The `update(value, timeMs)` overload takes the
+   * time from the caller, for recorded data, a host clock, or tests.
+   * Header-only, doubles only, no STL/Boost.
    *
    * Example usage with tied data:
    * @code
@@ -115,7 +117,23 @@ public:
    */
   int update(double value)
   {
-    long now = puara_gestures::utils::getCurrentTimeMicroseconds() / 1000LL;
+    return Stillness::update(
+        value, static_cast<long>(puara_gestures::utils::getCurrentTimeMilliseconds()));
+  }
+
+  /**
+   * @brief Update from a direct activity value at a given time.
+   *
+   * Same as `update(double)`, with the time of the sample given by the caller
+   * in milliseconds on any monotonic clock. Use it to analyse recorded data,
+   * to follow a host's own clock (an audio callback, a score transport), or
+   * to test the detector with exact timings.
+   * @param value Current activity/energy level.
+   * @param timeMs Time of this sample in milliseconds.
+   * @return 1 while still, 0 otherwise.
+   */
+  int update(double value, long timeMs)
+  {
     onset = false;
     moved = false;
 
@@ -127,9 +145,9 @@ public:
       {
         still = true;
         onset = true;
-        startTime = now;
+        startTime = timeMs;
       }
-      stillTime = static_cast<double>(now - startTime);
+      stillTime = static_cast<double>(timeMs - startTime);
       settled = static_cast<unsigned long>(stillTime) >= settleTime;
     }
     else

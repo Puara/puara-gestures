@@ -703,3 +703,218 @@ TEST_CASE("Normalizer freezes the range when not calibrating", "[utils][normaliz
     REQUIRE(norm.update(20.0) == Approx(1.0));
     REQUIRE(norm.max == Approx(10.0));  // range unchanged
 }
+
+TEST_CASE("OneEuro clock-based filter passes the first sample and lags the next",
+          "[utils][oneeuro]")
+{
+    // The elapsed time comes from the clock, so the test checks a bound that
+    // holds for any positive time step (the second output lies strictly
+    // between the two samples).
+    OneEuro filter{1.0, 0.0};
+    REQUIRE(filter.filter(2.0) == Approx(2.0));
+    double out = filter.filter(3.0);
+    REQUIRE(out > 2.0);
+    REQUIRE(out < 3.0);
+    REQUIRE(filter.current_value == Approx(out));
+}
+
+TEST_CASE("OneEuro replaces a zero or negative time step with one microsecond",
+          "[utils][oneeuro]")
+{
+    // With beta = 0 the cutoff is mincutoff, so one step of 1e-6 s moves the
+    // output by alpha = 1 / (1 + tau / 1e-6) of the way to the input.
+    const double tau = 1.0 / (2.0 * M_PI * 1.0);
+    const double alpha = 1.0 / (1.0 + tau / 1e-6);
+
+    OneEuro zero{1.0, 0.0};
+    zero.filter(0.0, 0.01);
+    REQUIRE(zero.filter(1.0, 0.0) == Approx(alpha).epsilon(1e-9));
+
+    OneEuro negative{1.0, 0.0};
+    negative.filter(0.0, 0.01);
+    REQUIRE(negative.filter(1.0, -0.5) == Approx(alpha).epsilon(1e-9));
+}
+
+TEST_CASE("OneEuro reset() behaves like a fresh filter", "[utils][oneeuro]")
+{
+    OneEuro used{2.0, 0.5, 1.5};
+    used.filter(0.0, 0.01);
+    used.filter(10.0, 0.01);
+    REQUIRE(used.current_value > 0.0);
+
+    used.reset();
+    REQUIRE(used.current_value == Approx(0.0).margin(1e-12));
+    REQUIRE(used.beta == Approx(0.5));  // configuration kept
+
+    // Without the reset the first sample would be smoothed against the old
+    // state. On a new filter it passes through unchanged.
+    OneEuro fresh{2.0, 0.5, 1.5};
+    const double values[] = {5.0, 6.0, 4.0, 4.5};
+    for(double v : values)
+    {
+        REQUIRE(used.filter(v, 0.02) == Approx(fresh.filter(v, 0.02)).margin(1e-12));
+    }
+}
+
+TEST_CASE("SchmittTrigger current_value() and reset()", "[utils][schmitt]")
+{
+    SchmittTrigger used{0.3, 0.7};
+    used.update(0.9);
+    REQUIRE(used.current_value() == true);
+    REQUIRE(used.rose == true);
+
+    used.reset();
+    REQUIRE(used.current_value() == false);
+    REQUIRE(used.rose == false);
+    REQUIRE(used.fell == false);
+    REQUIRE(used.low == Approx(0.3));  // configuration kept
+    REQUIRE(used.high == Approx(0.7));
+
+    // Without the reset a value in the band would keep the gate on.
+    SchmittTrigger fresh{0.3, 0.7};
+    const double values[] = {0.5, 0.8, 0.5, 0.1};
+    for(double v : values)
+    {
+        REQUIRE(used.update(v) == fresh.update(v));
+        REQUIRE(used.rose == fresh.rose);
+        REQUIRE(used.fell == fresh.fell);
+    }
+    REQUIRE(used.fell == true);
+}
+
+TEST_CASE("PeakDetector reports a peak when the signal first moves down",
+          "[utils][peak]")
+{
+    PeakDetector detector{1.0};
+    detector.update(5.0);  // no direction yet
+
+    // A dip smaller than delta leaves the direction undecided.
+    REQUIRE(detector.update(4.5) == false);
+
+    // Falling more than delta below the start marks the start as a peak.
+    REQUIRE(detector.update(3.5) == true);
+    REQUIRE(detector.peak == true);
+    REQUIRE(detector.trough == false);
+    REQUIRE(detector.peakValue == Approx(5.0));
+    REQUIRE(detector.current_value() == Approx(5.0));
+
+    // Then it looks for a trough at the running minimum.
+    detector.update(3.0);
+    REQUIRE(detector.update(4.5) == true);
+    REQUIRE(detector.trough == true);
+    REQUIRE(detector.troughValue == Approx(3.0));
+}
+
+TEST_CASE("PeakDetector reset() behaves like a fresh detector", "[utils][peak]")
+{
+    PeakDetector used{0.5};
+    used.update(0.0);
+    used.update(2.0);
+    used.update(1.0);  // peak at 2, now looking for a trough
+    REQUIRE(used.peakValue == Approx(2.0));
+
+    used.reset();
+    REQUIRE(used.peak == false);
+    REQUIRE(used.trough == false);
+    REQUIRE(used.peakValue == Approx(0.0).margin(1e-12));
+    REQUIRE(used.troughValue == Approx(0.0).margin(1e-12));
+    REQUIRE(used.current_value() == Approx(0.0).margin(1e-12));
+    REQUIRE(used.delta == Approx(0.5));  // configuration kept
+
+    // Without the reset the first rise would be read as a trough at 1.
+    PeakDetector fresh{0.5};
+    const double values[] = {3.0, 4.0, 3.2, 3.0, 3.8};
+    for(double v : values)
+    {
+        REQUIRE(used.update(v) == fresh.update(v));
+        REQUIRE(used.peak == fresh.peak);
+        REQUIRE(used.trough == fresh.trough);
+        REQUIRE(used.peakValue == Approx(fresh.peakValue));
+        REQUIRE(used.troughValue == Approx(fresh.troughValue));
+    }
+    REQUIRE(used.peakValue == Approx(4.0));
+    REQUIRE(used.troughValue == Approx(3.0));
+}
+
+TEST_CASE("Normalizer decay relaxes the learned range toward the input",
+          "[utils][normalizer]")
+{
+    Normalizer norm;
+    norm.decay = 0.5;
+
+    REQUIRE(norm.update(0.0) == Approx(0.0));
+
+    // The max expands to 10, then both ends move halfway to 10 (range [5, 10]).
+    REQUIRE(norm.update(10.0) == Approx(1.0));
+    REQUIRE(norm.min == Approx(5.0));
+    REQUIRE(norm.max == Approx(10.0));
+
+    // Both ends move halfway to 6 (range [5.5, 8]), and 6 maps to 0.2.
+    REQUIRE(norm.update(6.0) == Approx(0.2));
+    REQUIRE(norm.min == Approx(5.5));
+    REQUIRE(norm.max == Approx(8.0));
+}
+
+TEST_CASE("Normalizer maps a degenerate range to outMin and clamps below it",
+          "[utils][normalizer]")
+{
+    // A constant input has no range, so the output stays at outMin.
+    Normalizer flat{-1.0, 1.0};
+    REQUIRE(flat.update(3.0) == Approx(-1.0));
+    REQUIRE(flat.update(3.0) == Approx(-1.0));
+    REQUIRE(flat.min == Approx(flat.max));
+
+    // A value below a frozen range is clamped to outMin.
+    Normalizer frozen;
+    frozen.update(0.0);
+    frozen.update(10.0);
+    frozen.calibrating = false;
+    REQUIRE(frozen.update(-5.0) == Approx(0.0));
+    REQUIRE(frozen.min == Approx(0.0));
+}
+
+TEST_CASE("Normalizer reset() forgets the learned range", "[utils][normalizer]")
+{
+    Normalizer used;
+    used.update(0.0);
+    used.update(10.0);
+    used.update(5.0);
+    REQUIRE(used.current_value == Approx(0.5));
+
+    used.reset();
+    REQUIRE(used.min == Approx(0.0).margin(1e-12));
+    REQUIRE(used.max == Approx(0.0).margin(1e-12));
+    REQUIRE(used.current_value == Approx(0.0).margin(1e-12));
+
+    // Without the reset the first sample would map against [0, 10].
+    Normalizer fresh;
+    const double values[] = {20.0, 30.0, 25.0};
+    for(double v : values)
+    {
+        REQUIRE(used.update(v) == Approx(fresh.update(v)));
+        REQUIRE(used.min == Approx(fresh.min));
+        REQUIRE(used.max == Approx(fresh.max));
+    }
+    REQUIRE(used.current_value == Approx(0.5));
+
+    // With a custom range the first sample after a reset maps to outMin, as
+    // on a new object.
+    Normalizer ranged{-1.0, 1.0};
+    ranged.update(0.0);
+    ranged.update(4.0);
+    ranged.reset();
+    REQUIRE(ranged.update(7.0) == Approx(-1.0));
+    REQUIRE(ranged.update(9.0) == Approx(1.0));
+}
+
+TEST_CASE("Normalizer starts at outMin, as after reset()", "[utils][normalizer]")
+{
+    Normalizer fresh(-1.0, 1.0);
+    REQUIRE(fresh.current_value == Approx(-1.0));
+
+    Normalizer used(-1.0, 1.0);
+    used.update(3.0);
+    used.update(7.0);
+    used.reset();
+    REQUIRE(used.current_value == Approx(fresh.current_value));
+}
