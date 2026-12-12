@@ -857,3 +857,15 @@ TEST_CASE("Normalizer reset() forgets the learned range", "[utils][normalizer]")
     REQUIRE(ranged.update(7.0) == Approx(-1.0));
     REQUIRE(ranged.update(9.0) == Approx(1.0));
 }
+
+TEST_CASE("Normalizer starts at outMin, as after reset()", "[utils][normalizer]")
+{
+    Normalizer fresh(-1.0, 1.0);
+    REQUIRE(fresh.current_value == Approx(-1.0));
+
+    Normalizer used(-1.0, 1.0);
+    used.update(3.0);
+    used.update(7.0);
+    used.reset();
+    REQUIRE(used.current_value == Approx(fresh.current_value));
+}
