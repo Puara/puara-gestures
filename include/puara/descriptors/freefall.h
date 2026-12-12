@@ -32,7 +32,7 @@ namespace puara_gestures
    *   - `freefall` : true while the magnitude is at/below `threshold`;
    *   - `onset`    : true for one update when free-fall begins (the drop);
    *   - `landed`   : true for one update when it ends (caught/landed);
-   *   - `fallTime` : how long the current free-fall has lasted, in ms;
+   *   - `fallTime` : length of the current (or just-finished) fall, in ms;
    *   - `magnitude`: the acceleration magnitude last evaluated.
    *
    * Feed it a `Coord3D` acceleration (the magnitude is computed for you) or a
@@ -106,7 +106,11 @@ public:
   bool onset = false;
   /** @brief True for one update when free-fall ends (landed/caught). */
   bool landed = false;
-  /** @brief Duration of the current free-fall in milliseconds (0 when not falling). */
+  /**
+   * @brief Length of the current free-fall in milliseconds. On the `landed`
+   * update it holds the length of the whole fall, and it keeps that value
+   * until the next onset.
+   */
   double fallTime = 0.0;
   /** @brief Acceleration magnitude last evaluated. */
   double magnitude = 0.0;
@@ -153,10 +157,12 @@ public:
     {
       if(freefall)
       {
+        // The fall ends at this sample. fallTime keeps its length until the
+        // next onset, as Segmenter keeps the duration of a finished phrase.
         landed = true;
+        fallTime = static_cast<double>(timeMs - startTime);
       }
       freefall = false;
-      fallTime = 0.0;
     }
     return freefall ? 1.0 : 0.0;
   }

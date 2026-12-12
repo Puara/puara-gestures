@@ -86,14 +86,20 @@ TEST_CASE("Freefall measures the fall time with explicit times",
   CHECK(freefall.freefall == true);
   CHECK(freefall.fallTime == Catch::Approx(240.0).margin(1e-9));
 
-  // Landing ends the fall and clears the fall time.
+  // Landing ends the fall at this sample: fallTime is the whole fall.
   freefall.update(Coord3D{0.0, 0.0, 2.5}, 1260);
   CHECK(freefall.landed == true);
-  CHECK(freefall.fallTime == Catch::Approx(0.0).margin(1e-9));
+  CHECK(freefall.fallTime == Catch::Approx(250.0).margin(1e-9));
+
+  // At rest the length of the last fall stays readable.
+  freefall.update(Coord3D{0.0, 0.0, 1.0}, 1500);
+  CHECK(freefall.landed == false);
+  CHECK(freefall.fallTime == Catch::Approx(250.0).margin(1e-9));
 
   // A second drop is timed from its own start.
   freefall.update(0.1, 2000);
   CHECK(freefall.onset == true);
+  CHECK(freefall.fallTime == Catch::Approx(0.0).margin(1e-9));
   freefall.update(0.1, 2030);
   CHECK(freefall.fallTime == Catch::Approx(30.0).margin(1e-9));
 }

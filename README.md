@@ -291,7 +291,7 @@ accel = readAcceleration(); // in g
 freefall.update();
 // or freefall.update(accel, timeMs) with timestamps from your own clock
 if (freefall.onset)  { /* dropped */ }
-if (freefall.landed) { /* caught / landed, freefall.fallTime = ms */ }
+if (freefall.landed) { /* caught / landed, freefall.fallTime = length of the fall in ms */ }
 ```
 
 ### Pointing at a dome or a screen
