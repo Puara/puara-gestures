@@ -70,40 +70,61 @@ public:
   }
 
   /**
-   * @brief Integrate a new sample using the configured leak and frequency.
+   * @brief Integrate a new sample with explicit history, leak, rate and timer.
    *
    * This behaves like an attenuator: each new reading is combined with a
-   * fraction of the previous value, controlled by `leak`.
+   * fraction of the previous value, controlled by `leakValue`. With
+   * `freq > 0` the leak is applied at most once per period (1000 / `freq`
+   * milliseconds). Between leak steps the reading is added to `oldValue`
+   * without attenuation. The shorter overloads forward the members
+   * (`old_value`, `leak`, `frequency`, `timer`) to this one.
    *
    * @param reading New value to add into the integrator.
-   * @param custom_leak Leak factor between 0 and 1.
-   * @param timerValue Reference to the current timer value, in milliseconds.
+   * @param oldValue Previous output to combine with the reading.
+   * @param leakValue Leak factor between 0 and 1.
+   * @param freq Leak rate in Hz. Use 0 or negative to leak on every call.
+   * @param timerValue Time of the last leak step, in milliseconds. It is
+   *        set to the current time whenever a leak step happens.
    * @return The updated integrator output.
    */
-
   double integrate(
       double reading, double oldValue, double leakValue, int freq,
       unsigned long long& timerValue)
   {
-    const auto current_time = utils::getCurrentTimeMicroseconds();
-
     if(freq <= 0)
     {
       current_value = reading + (oldValue * leakValue);
     }
-    else if((current_time / 1000LL) - (1000 / frequency) < timerValue)
-    {
-      current_value = reading + old_value;
-    }
     else
     {
-      current_value = reading + (oldValue * leakValue);
-      timer = (current_time / 1000LL);
+      const unsigned long long now = utils::getCurrentTimeMilliseconds();
+      const unsigned long long period = 1000ULL / static_cast<unsigned long long>(freq);
+      if(now < timerValue || now - timerValue < period)
+      {
+        // Less than one period since the last leak step.
+        current_value = reading + oldValue;
+      }
+      else
+      {
+        current_value = reading + (oldValue * leakValue);
+        timerValue = now;
+      }
     }
     old_value = current_value;
     return current_value;
   }
 
+  /**
+   * @brief Integrate with a caller-owned timer.
+   *
+   * Uses the member `old_value` and `frequency`. The leak period is tracked
+   * in `timerValue`, which this call updates on each leak step.
+   *
+   * @param reading New value to add into the integrator.
+   * @param leakValue Leak factor between 0 and 1.
+   * @param timerValue Time of the last leak step, in milliseconds.
+   * @return The updated integrator output.
+   */
   double integrate(double reading, double leakValue, unsigned long long& timerValue)
   {
     return this->integrate(reading, old_value, leakValue, frequency, timerValue);

@@ -108,7 +108,7 @@ public:
    */
   void update(int value)
   {
-    long currentTime = puara_gestures::utils::getCurrentTimeMicroseconds() / 1000LL;
+    long currentTime = static_cast<long>(puara_gestures::utils::getCurrentTimeMilliseconds());
     value = value;
     if(value >= threshold)
     {
