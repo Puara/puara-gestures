@@ -72,3 +72,105 @@ TEST_CASE("Ribbon detects a quick tap and rejects long/large touches",
   CHECK(slideRibbon.release == true);
   CHECK(slideRibbon.tap == false);
 }
+
+TEST_CASE("Ribbon ignores a negative time step", "[descriptors][ribbon]")
+{
+  Ribbon ribbon;
+  ribbon.tapMaxTime = 100.0;
+  ribbon.tapMaxTravel = 0.05;
+
+  ribbon.update(0.5, true, 0.0);
+  // A negative step moves the position but adds no time and no velocity.
+  ribbon.update(0.52, true, -0.5);
+  CHECK(ribbon.position == Catch::Approx(0.52).margin(1e-9));
+  CHECK(ribbon.velocity == Catch::Approx(0.0).margin(1e-9));
+  CHECK(ribbon.direction == 1);
+
+  // 150 ms after the touch, the release is too late for a tap. Had the
+  // negative step turned the clock back by 500 ms, it would have counted.
+  ribbon.update(0.52, false, 0.15);
+  CHECK(ribbon.release == true);
+  CHECK(ribbon.tap == false);
+}
+
+TEST_CASE("Ribbon clock-based update tracks touches and positions",
+          "[descriptors][ribbon]")
+{
+  // These checks do not depend on the elapsed time, since the tap window is
+  // far longer than the test and only signs and positions are compared.
+  Ribbon ribbon;
+  ribbon.tapMaxTime = 1e9;
+  ribbon.tapMaxTravel = 0.05;
+
+  ribbon.update(0.4, true);
+  CHECK(ribbon.onset == true);
+  CHECK(ribbon.touched == true);
+  CHECK(ribbon.velocity == Catch::Approx(0.0).margin(1e-12));
+  CHECK(ribbon.direction == 0);
+
+  ribbon.update(0.42, true);
+  CHECK(ribbon.onset == false);
+  CHECK(ribbon.position == Catch::Approx(0.42).margin(1e-12));
+  CHECK(ribbon.direction == 1);
+  CHECK(ribbon.velocity >= 0.0);
+
+  ribbon.update(0.41, true);
+  CHECK(ribbon.direction == -1);
+  CHECK(ribbon.velocity <= 0.0);
+
+  // Lifting after a small travel is a tap.
+  ribbon.update(0.41, false);
+  CHECK(ribbon.release == true);
+  CHECK(ribbon.tap == true);
+  CHECK(ribbon.touched == false);
+  CHECK(ribbon.velocity == Catch::Approx(0.0).margin(1e-12));
+  CHECK(ribbon.direction == 0);
+  CHECK(ribbon.current_value() == Catch::Approx(0.41).margin(1e-12));
+
+  // A long slide is never a tap.
+  ribbon.update(0.1, true);
+  ribbon.update(0.9, true);
+  ribbon.update(0.9, false);
+  CHECK(ribbon.release == true);
+  CHECK(ribbon.tap == false);
+}
+
+TEST_CASE("Ribbon reset() behaves like a fresh ribbon", "[descriptors][ribbon]")
+{
+  Ribbon used;
+  used.tapMaxTime = 200.0;
+  used.tapMaxTravel = 0.05;
+  used.update(0.2, true, 0.0);
+  used.update(0.5, true, 0.1);
+  REQUIRE(used.touched == true);
+
+  used.reset();
+  CHECK(used.position == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.velocity == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.direction == 0);
+  CHECK(used.touched == false);
+  CHECK(used.onset == false);
+  CHECK(used.release == false);
+  CHECK(used.tap == false);
+  CHECK(used.current_value() == Catch::Approx(0.0).margin(1e-12));
+  CHECK(used.tapMaxTime == Catch::Approx(200.0));  // configuration kept
+
+  // Without the reset the first sample would continue the old touch, and its
+  // travel of 0.3 would rule out the tap.
+  Ribbon fresh;
+  fresh.tapMaxTime = 200.0;
+  fresh.tapMaxTravel = 0.05;
+  const double positions[] = {0.5, 0.52, 0.52};
+  const bool touches[] = {true, true, false};
+  const double steps[] = {0.0, 0.05, 0.05};
+  for(int i = 0; i < 3; ++i)
+  {
+    used.update(positions[i], touches[i], steps[i]);
+    fresh.update(positions[i], touches[i], steps[i]);
+    CHECK(used.onset == fresh.onset);
+    CHECK(used.velocity == Catch::Approx(fresh.velocity).margin(1e-12));
+    CHECK(used.release == fresh.release);
+    CHECK(used.tap == fresh.tap);
+  }
+  CHECK(used.tap == true);
+}
