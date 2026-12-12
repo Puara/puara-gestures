@@ -197,7 +197,7 @@ public:
     if(tied_data != nullptr)
     {
       Freefall::update(*tied_data);
-      return 1;
+      return freefall ? 1 : 0;
     }
     else
     {
