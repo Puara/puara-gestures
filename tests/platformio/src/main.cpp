@@ -332,18 +332,20 @@ static void testJabDescriptor() {
   const char* name = "Jab descriptor embedded sample";
 
   puara_gestures::Jab jab;
-  jab.threshold = 1;
+  jab.threshold = 1.0;
 
   bool ok = true;
-  ok &= almostEqual(jab.update(5.516652), 0.0);
-  ok &= almostEqual(jab.update(3.8303106), 1.6863414);
-  ok &= almostEqual(jab.update(4.2335014), 1.6863414);
-  ok &= almostEqual(jab.update(-0.5012963), 6.0179487);
-  ok &= almostEqual(jab.current_value(), 6.0179487);
+  ok &= almostEqual(jab.update(5.516652, 0), 0.0);
+  ok &= almostEqual(jab.update(3.8303106, 100), -1.6863414);
+  ok &= jab.trigger && jab.direction == -1 && jab.count == 1;
+  ok &= almostEqual(jab.update(4.2335014, 200), -1.6863414);
+  ok &= !jab.trigger;
+  ok &= almostEqual(jab.update(-0.5012963, 300), -6.0179487);
+  ok &= almostEqual(jab.intensity, 6.0179487);
 
   puara_gestures::Coord1D tiedData{0.0};
   puara_gestures::Jab tiedJab(&tiedData);
-  tiedJab.threshold = 1;
+  tiedJab.threshold = 1.0;
   tiedData.x = 0.0;
   tiedJab.update();
   tiedData.x = 4.0;
@@ -351,21 +353,22 @@ static void testJabDescriptor() {
   ok &= almostEqual(tiedJab.current_value(), 4.0);
 
   puara_gestures::Jab2D jab2d;
-  jab2d.threshold(1);
-  jab2d.update(0.0, 0.0);
-  jab2d.update(3.0, -3.0);
+  jab2d.threshold(1.0);
+  jab2d.update(puara_gestures::Coord2D{0.0, 0.0}, 0);
+  jab2d.update(puara_gestures::Coord2D{3.0, -3.0}, 100);
   auto val2d = jab2d.current_value();
   ok &= almostEqual(val2d.x, 3.0);
-  ok &= almostEqual(val2d.y, 3.0);
+  ok &= almostEqual(val2d.y, -3.0);
 
   puara_gestures::Jab3D jab3d;
-  jab3d.threshold(1);
-  jab3d.update(0.0, 0.0, 0.0);
-  jab3d.update(3.0, -3.0, 1.5);
+  jab3d.threshold(1.0);
+  jab3d.update(puara_gestures::Coord3D{0.0, 0.0, 0.0}, 0);
+  jab3d.update(puara_gestures::Coord3D{3.0, -3.0, 1.5}, 100);
   auto val3d = jab3d.current_value();
   ok &= almostEqual(val3d.x, 3.0);
-  ok &= almostEqual(val3d.y, 3.0);
+  ok &= almostEqual(val3d.y, -3.0);
   ok &= almostEqual(val3d.z, 1.5);
+  ok &= jab3d.triggered();
 
   logResult(ok, name);
 }

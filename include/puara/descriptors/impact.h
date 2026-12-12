@@ -26,8 +26,9 @@ namespace puara_gestures
    * magnitude, a piezo reading, the energy of a contact sensor — and it
    * turns each spike into a single trigger plus a strength value, the way a
    * drum pad turns a physical hit into a note-on with velocity. It is the
-   * percussive counterpart to @ref Jab (which reports a continuous motion
-   * range rather than a debounced, one-shot trigger).
+   * percussive counterpart to @ref Jab. Impact reads a positive magnitude,
+   * and Jab reads the range of one signed axis to tell a swing up from a
+   * swing down.
    *
    * Detection is edge + hysteresis based, so one hit produces exactly one
    * `strike`:
