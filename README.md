@@ -351,12 +351,32 @@ The `include/puara/utils` folder contains small helpers for sensor and data proc
 
 ### Local build
 
+The dependencies (Boost, Eigen and IMU_Sensor_Fusion) come as git submodules in `3rdparty/`.
+
 ```sh
-git clone https://github.com/Puara/puara-gestures.git
+git clone --recursive https://github.com/Puara/puara-gestures.git
 cd puara-gestures
 cmake -B build
 cmake --build build
+ctest --test-dir build
 ```
+
+### Use from another CMake project
+
+The root `CMakeLists.txt` defines the target `puara::gestures` (the header-only descriptors and utilities, plus the compiled IMU_Sensor_Fusion filter used by `Roll` and `Tilt`). It needs C++17.
+
+```cmake
+add_subdirectory(puara-gestures)   # a submodule, or FetchContent_MakeAvailable(puara-gestures)
+target_link_libraries(my_app PRIVATE puara::gestures)
+```
+
+| Option | Default | Effect |
+|---|---|---|
+| `PUARA_GESTURES_BUNDLED_BOOST` | `ON` | `ON` uses the Boost headers in `3rdparty/`. `OFF` uses an existing `Boost::headers` target, or `find_package(Boost)`. |
+| `PUARA_GESTURES_BUNDLED_EIGEN` | `ON` | `ON` uses `3rdparty/eigen`. `OFF` uses `Eigen3::Eigen` when found. Eigen is optional (only the magnetometer calibration utilities need it). |
+| `PUARA_GESTURES_ENABLE_TESTING` | `ON` at top level | Builds the Catch2 tests in `tests/`. |
+
+`tests/cmake-consumer` is a minimal project that uses the library this way, and CI builds it with both Boost settings.
 
 ### PlatformIO
 
