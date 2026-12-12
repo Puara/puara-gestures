@@ -174,3 +174,30 @@ TEST_CASE("Ribbon reset() behaves like a fresh ribbon", "[descriptors][ribbon]")
   }
   CHECK(used.tap == true);
 }
+
+TEST_CASE("Ribbon explicit time steps keep fractions of a millisecond",
+          "[descriptors][ribbon]")
+{
+  // Ten steps of 20.9 ms hold the strip for 209 ms, longer than tapMaxTime
+  // (200 ms). Rounding each step down to 20 ms used to report a tap.
+  Ribbon held;
+  held.update(0.5, true, 0.0);
+  for(int i = 0; i < 10; ++i)
+  {
+    held.update(0.5, true, 0.0209);
+  }
+  held.update(0.5, false, 0.0);
+  CHECK(held.release == true);
+  CHECK(held.tap == false);
+
+  // Nine steps (188.1 ms) stay within tapMaxTime and count as a tap.
+  Ribbon quick;
+  quick.update(0.5, true, 0.0);
+  for(int i = 0; i < 9; ++i)
+  {
+    quick.update(0.5, true, 0.0209);
+  }
+  quick.update(0.5, false, 0.0);
+  CHECK(quick.release == true);
+  CHECK(quick.tap == true);
+}
