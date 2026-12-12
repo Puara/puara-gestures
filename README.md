@@ -5,7 +5,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 
 ## What this library gives you
 
-- `Jab`, `Jab2D`, `Jab3D` — simple motion burst detectors for 1, 2, or 3 axes.
+- `Jab`, `Jab2D`, `Jab3D`: one trigger per jab with its direction and strength, on 1, 2 or 3 axes (the behaviour changed after v0.2.0, see [CHANGELOG.md](CHANGELOG.md)).
 - `Shake`, `Shake2D`, `Shake3D` — smooth motion energy tracking for vibration and shaking.
 - `Tilt` and `Roll` — orientation signals from 9DoF IMU data.
 - `Spin`, `Spin3D` — rotation speed, accumulated angle and turn counting from gyroscope data.
@@ -31,7 +31,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 This library is made for people who want meaningful sensor features, not raw numbers.
 Instead of reading raw acceleration or touch values, you can get:
 
-- a jab intensity score
+- one trigger per jab, with its direction (swing up or down) and its strength
 - shake energy that grows with movement and decays smoothly
 - tilt and roll values ready for gesture use
 - rotation speed and full-turn counts from a gyroscope
@@ -55,27 +55,29 @@ Instead of reading raw acceleration or touch values, you can get:
 ### 1D Jab
 
 ```cpp
-double accel = 0.0;
-puara_gestures::Jab jab(&accel);
-jab.threshold = 3.0;
+puara_gestures::Jab jab;
+jab.threshold = 2.5; // range of the window that starts a jab, in the unit of the data
 
-accel = readAccelerationX();
-jab.update();
-double score = jab.current_value();
+// once per new sample:
+jab.update(readAccelerationY());
+if(jab.trigger)
+  onJab(jab.direction, jab.intensity); // direction: +1 swing up, -1 swing down
+double value = jab.current_value();     // signed range while the jab lasts, then 0
 ```
 
-### 2D Jab
+### 3D Jab
 
 ```cpp
-puara_gestures::Coord2D accel{0.0, 0.0};
-puara_gestures::Jab2D jab2d(&accel);
-jab2d.threshold(2.0);
+puara_gestures::Jab3D jab3d;
+jab3d.threshold(2.0);
+jab3d.window(5);         // samples in the window (10 by default)
+jab3d.minInterval(300);  // ms between two jabs on one axis (0 by default)
 
-accel.x = readAccelerationX();
-accel.y = readAccelerationY();
-jab2d.update();
-auto score = jab2d.current_value();
-// score.x and score.y are per-axis jab values
+jab3d.update(readAccelerationX(), readAccelerationY(), readAccelerationZ());
+if(jab3d.triggered())
+{
+  int axis = jab3d.strongest(); // 0 X, 1 Y, 2 Z: the axis that jabbed hardest
+}
 ```
 
 ### 3D Shake

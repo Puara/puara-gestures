@@ -16,27 +16,47 @@ namespace puara_gestures
 
 /**
  * @class Jab
- * @brief 1D directional impulse detector.
+ * @brief 1D jab detector: one trigger per jab, with its direction and strength.
  *
  * @details
- * Use Jab to watch one acceleration axis and turn a quick change into a
- * compact score. This is not a full gesture recognizer; it is a low-cost
- * feature extractor that reports the size of a recent jab movement.
+ * Jab watches one acceleration axis over a short window of samples. A jab
+ * starts when the range of the window (its maximum minus its minimum) rises
+ * above `threshold`. On that update `trigger` is true for one update only,
+ * `direction` tells whether the swing that crossed the threshold went up
+ * (+1) or down (-1), and `count` goes up by one. While the jab lasts,
+ * `current_value()` returns the range signed by the direction, and
+ * `intensity` holds the largest range reached. Once the jab has left the
+ * window and the range is back under `threshold`, `current_value()` returns
+ * 0 and the detector re-arms (after `minInterval` milliseconds when it is
+ * set).
+ *
+ * The direction needs no rest value: the range only grows when a new
+ * extreme enters the window, so the sample that crosses the threshold is
+ * either the new maximum (a swing up) or the new minimum (a swing down).
+ * Gravity on an axis therefore does not need to be removed first.
  *
  * Example:
  * @code{.cpp}
- * double accel = 0.0;
- * puara_gestures::Jab jab(&accel);
- * jab.threshold = 3; // choose how strong the motion must be
+ * puara_gestures::Jab jab;
+ * jab.threshold = 2.5; // in the unit of the data, g here
  *
  * // in your sensor loop:
- * accel = sensor.read();
- * jab.update();
- * double score = jab.current_value();
+ * jab.update(sensor.readY());
+ * if(jab.trigger)
+ *   on_jab(jab.direction, jab.intensity);
  * @endcode
  *
- * You can also use `update(data)` directly if you do not want to tie an
- * external variable. `Jab2D` and `Jab3D` follow the same pattern for 2D and 3D axes.
+ * The window is counted in updates (10 by default, see `window()`): call
+ * `update()` once per new sensor sample, so the window lasts the same time
+ * whatever the rate of the loop that calls it.
+ *
+ * @note Before this version, `threshold` was an `int`, `current_value()`
+ * kept the last range above the threshold forever and its sign only
+ * reflected whether both extremes were negative. Pin puara-gestures v0.2.0
+ * (or any commit before this change) for that behaviour. See CHANGELOG.md.
+ *
+ * You can also tie an external variable and call `update()` without
+ * arguments. `Jab2D` and `Jab3D` follow the same pattern for 2D and 3D axes.
  *
  * @ingroup puara_gestures_descriptors
  */
@@ -44,21 +64,33 @@ class Jab
 {
 public:
   /**
-   * @brief Threshold for detected jab motion.
-   *
-   * A jab is reported when the difference between the monitored maximum and
-   * minimum values exceeds this threshold.
+   * @brief Range (maximum minus minimum over the window) above which a jab
+   * starts, in the unit of the data.
    */
-  int threshold{};
+  double threshold = 5.0;
 
   /**
-   * @brief Default constructor.
+   * @brief Minimum time between two jabs, in milliseconds.
    *
-   * Initializes the threshold to 5 and leaves the tied data pointer empty.
+   * 0 (the default) re-arms the detector as soon as the range is back under
+   * `threshold`.
    */
+  unsigned long minInterval = 0;
+
+  /** @brief True only on the update where a jab starts. */
+  bool trigger = false;
+
+  /** @brief +1 if the last jab started with a swing up, -1 with a swing down, 0 before the first jab. */
+  int direction = 0;
+
+  /** @brief Largest range reached during the last jab, held until the next one. */
+  double intensity = 0.0;
+
+  /** @brief Number of jabs detected since construction or `reset()`. */
+  unsigned int count = 0;
+
   Jab() noexcept
-      : threshold(5)
-      , tied_data(nullptr)
+      : tied_data(nullptr)
   {
   }
 
@@ -68,47 +100,74 @@ public:
   Jab& operator=(Jab&&) noexcept = default;
 
   explicit Jab(double* tied)
-      : threshold(5)
-      , tied_data(tied)
+      : tied_data(tied)
   {
   }
 
   explicit Jab(Coord1D* tied)
-      : threshold(5)
-      , tied_data(&(tied->x))
+      : tied_data(&(tied->x))
   {
   }
 
   /**
-   * @brief Update the jab detector using a direct input sample.
-   *
-   * The detector tracks recent minimum and maximum values and produces a
-   * compact intensity score when the axis motion exceeds the threshold.
-   *
-   * @param data Current value on the monitored axis.
-   * @return Computed jab score after update.
+   * @brief Process one sample, timed with the library clock.
+   * @param data New value on the monitored axis.
+   * @return The signed range while a jab lasts, 0 otherwise.
    */
   double update(double data)
   {
-    minmax.update(data);
-    double min = minmax.current_value.min;
-    double max = minmax.current_value.max;
+    return Jab::update(
+        data, static_cast<long>(puara_gestures::utils::getCurrentTimeMilliseconds()));
+  }
 
-    if(max - min > threshold)
+  /**
+   * @brief Process one sample at a time given by the caller.
+   *
+   * Use this overload for recorded data, a host clock, or tests.
+   *
+   * @param data New value on the monitored axis.
+   * @param timeMs Time of the sample, in milliseconds.
+   * @return The signed range while a jab lasts, 0 otherwise.
+   */
+  double update(double data, long timeMs)
+  {
+    trigger = false;
+    const auto range_now = minmax.update(data);
+    const double range = range_now.max - range_now.min;
+
+    if(armed)
     {
-      if(max >= 0 && min >= 0)
+      if(range > threshold)
       {
-        value = max - min;
-      }
-      else if(max < 0 && min < 0)
-      {
-        value = min - max;
-      }
-      else
-      {
-        value = max - min; // for X, this line was originally min - max
+        trigger = true;
+        count++;
+        if(data >= range_now.max)
+          direction = 1;
+        else if(data <= range_now.min)
+          direction = -1;
+        else
+          direction = data >= previous ? 1 : -1;
+        intensity = range;
+        lastJabTime = timeMs;
+        armed = false;
+        active = true;
       }
     }
+    else
+    {
+      if(active && range > intensity)
+        intensity = range;
+      if(range <= threshold)
+        active = false;
+      const bool intervalElapsed
+          = (minInterval == 0)
+            || (static_cast<unsigned long>(timeMs - lastJabTime) >= minInterval);
+      if(!active && intervalElapsed)
+        armed = true;
+    }
+
+    previous = data;
+    value = active ? direction * range : 0.0;
     return value;
   }
 
@@ -144,10 +203,44 @@ public:
   }
 
   /**
-   * @brief Get the current jab score.
-   * @return The latest computed jab intensity value.
+   * @brief Get the current jab value.
+   * @return The range signed by `direction` while a jab lasts, 0 otherwise.
    */
   double current_value() const { return value; }
+
+  /**
+   * @brief Set the length of the window, in updates (10 by default).
+   *
+   * A longer window catches slower jabs and re-arms later. Setting it clears
+   * the samples already in the window.
+   *
+   * @param samples Number of updates in the window (at least 2).
+   * @return The window length that was set.
+   */
+  std::size_t window(std::size_t samples)
+  {
+    windowSize = samples < 2 ? 2 : samples;
+    minmax = puara_gestures::utils::RollingMinMax<double>(windowSize);
+    return windowSize;
+  }
+
+  /** @brief Length of the window, in updates. */
+  std::size_t window() const { return windowSize; }
+
+  /** @brief Clear the window, the outputs and the count, and re-arm. */
+  void reset()
+  {
+    minmax = puara_gestures::utils::RollingMinMax<double>(windowSize);
+    trigger = false;
+    direction = 0;
+    intensity = 0.0;
+    count = 0;
+    value = 0.0;
+    previous = 0.0;
+    armed = true;
+    active = false;
+    lastJabTime = 0;
+  }
 
   /**
    * @brief Connect the detector to an external `Coord1D` source.
@@ -162,10 +255,15 @@ public:
 
 private:
   const double* tied_data{};
-  double value = 0;
+  double value = 0.0;
+  double previous = 0.0;
+  bool armed = true;
+  bool active = false;
+  long lastJabTime = 0;
+  std::size_t windowSize = 10;
 
-  /** Keep track of the min and max values over the last 10 times Jab::update() was called. */
-  puara_gestures::utils::RollingMinMax<double> minmax{};
+  /** Minimum and maximum over the last `windowSize` updates. */
+  puara_gestures::utils::RollingMinMax<double> minmax{windowSize};
 };
 
 /**
@@ -173,22 +271,19 @@ private:
  * @brief 2D directional impulse detector.
  *
  * @details
- * Jab2D combines two Jab detectors to report jab-like motion on X and Y.
- * It is useful when your sensor has two acceleration axes and you want a
- * compact per-axis motion score instead of raw accelerometer values.
+ * Jab2D runs one Jab detector on X and one on Y (see Jab for how a jab is
+ * detected). Each axis has its own `trigger`, `direction` and `intensity`,
+ * and `strongest()` names the axis that jabbed hardest on this update.
  *
  * Example:
  * @code{.cpp}
- * puara_gestures::Coord2D accel{0.0, 0.0};
- * puara_gestures::Jab2D jab2d(&accel);
- * jab2d.threshold(2);
+ * puara_gestures::Jab2D jab2d;
+ * jab2d.threshold(2.0);
  *
  * // in your loop:
- * accel.x = sensor.readX();
- * accel.y = sensor.readY();
- * jab2d.update();
- * auto result = jab2d.current_value();
- * // result.x and result.y contain the latest jab scores.
+ * jab2d.update(sensor.readX(), sensor.readY());
+ * if(jab2d.triggered())
+ *   on_jab(jab2d.strongest(), jab2d.y.direction);
  * @endcode
  */
 class Jab2D
@@ -245,6 +340,73 @@ public:
   }
 
   /**
+   * @brief Update both axes at a time given by the caller.
+   * @param reading The sampled 2D coordinate.
+   * @param timeMs Time of the sample, in milliseconds.
+   * @return 1 when the update is processed.
+   */
+  int update(Coord2D reading, long timeMs)
+  {
+    x.update(reading.x, timeMs);
+    y.update(reading.y, timeMs);
+    return 1;
+  }
+
+  /**
+   * @brief Set the length of the window of every axis, in updates.
+   * @param samples Number of updates in the window (at least 2).
+   * @return The window length that was set.
+   */
+  std::size_t window(std::size_t samples)
+  {
+    x.window(samples);
+    y.window(samples);
+    return x.window();
+  }
+
+  /**
+   * @brief Set the minimum time between two jabs on the same axis, in milliseconds.
+   * @param ms Minimum interval (0 re-arms as soon as the range falls back).
+   * @return The interval that was set.
+   */
+  unsigned long minInterval(unsigned long ms)
+  {
+    x.minInterval = ms;
+    y.minInterval = ms;
+    return ms;
+  }
+
+  /** @brief True when at least one axis started a jab on the last update. */
+  bool triggered() const { return x.trigger || y.trigger; }
+
+  /**
+   * @brief Axis that started the strongest jab on the last update.
+   * @return 0 for X, 1 for Y, -1 when no axis started a jab.
+   */
+  int strongest() const
+  {
+    int axis = -1;
+    double best = 0.0;
+    const Jab* axes[] = {&x, &y};
+    for(int i = 0; i < 2; i++)
+    {
+      if(axes[i]->trigger && axes[i]->intensity > best)
+      {
+        best = axes[i]->intensity;
+        axis = i;
+      }
+    }
+    return axis;
+  }
+
+  /** @brief Reset every axis (see Jab::reset()). */
+  void reset()
+  {
+    x.reset();
+    y.reset();
+  }
+
+  /**
    * @brief Adjust the detector frequency or smoothing behavior.
    * @param freq Frequency value to apply.
    * @return The frequency value that was set.
@@ -252,8 +414,8 @@ public:
   double frequency(double freq);
 
   /**
-   * @brief Get the current per-axis jab score.
-   * @return The current 2D jab values for X and Y.
+   * @brief Get the current per-axis jab values.
+   * @return For each axis, its range signed by its direction while it jabs, 0 otherwise.
    */
   Coord2D current_value() const
   {
@@ -281,23 +443,24 @@ public:
  * @brief 3D directional impulse detector.
  *
  * @details
- * Jab3D combines three Jab detectors to watch X, Y and Z separately.
- * It is useful when you want a lightweight motion score for full 3D
- * accelerometer motion.
+ * Jab3D runs one Jab detector on each of X, Y and Z (see Jab for how a jab
+ * is detected). Each axis has its own `trigger`, `direction` and
+ * `intensity`. A real jab often moves more than one axis, so
+ * `strongest()` names the axis that jabbed hardest on this update.
  *
  * Example:
  * @code{.cpp}
- * puara_gestures::Coord3D accel{0.0, 0.0, 0.0};
- * puara_gestures::Jab3D jab3d(&accel);
- * jab3d.threshold(2);
+ * puara_gestures::Jab3D jab3d;
+ * jab3d.threshold(2.0); // g
  *
- * // in your loop:
- * accel.x = sensor.readX();
- * accel.y = sensor.readY();
- * accel.z = sensor.readZ();
- * jab3d.update();
- * auto result = jab3d.current_value();
- * // result.x, result.y and result.z hold jab intensities.
+ * // in your loop, once per new sample:
+ * jab3d.update(sensor.readX(), sensor.readY(), sensor.readZ());
+ * switch(jab3d.strongest())
+ * {
+ *   case 1: on_jab_y(jab3d.y.direction, jab3d.y.intensity); break;
+ *   case 2: on_jab_z(jab3d.z.direction, jab3d.z.intensity); break;
+ *   default: break;
+ * }
  * @endcode
  */
 class Jab3D
@@ -359,6 +522,77 @@ public:
   }
 
   /**
+   * @brief Update the three axes at a time given by the caller.
+   * @param reading The sampled 3D coordinate.
+   * @param timeMs Time of the sample, in milliseconds.
+   * @return 1 when the update is processed.
+   */
+  int update(Coord3D reading, long timeMs)
+  {
+    x.update(reading.x, timeMs);
+    y.update(reading.y, timeMs);
+    z.update(reading.z, timeMs);
+    return 1;
+  }
+
+  /**
+   * @brief Set the length of the window of every axis, in updates.
+   * @param samples Number of updates in the window (at least 2).
+   * @return The window length that was set.
+   */
+  std::size_t window(std::size_t samples)
+  {
+    x.window(samples);
+    y.window(samples);
+    z.window(samples);
+    return x.window();
+  }
+
+  /**
+   * @brief Set the minimum time between two jabs on the same axis, in milliseconds.
+   * @param ms Minimum interval (0 re-arms as soon as the range falls back).
+   * @return The interval that was set.
+   */
+  unsigned long minInterval(unsigned long ms)
+  {
+    x.minInterval = ms;
+    y.minInterval = ms;
+    z.minInterval = ms;
+    return ms;
+  }
+
+  /** @brief True when at least one axis started a jab on the last update. */
+  bool triggered() const { return x.trigger || y.trigger || z.trigger; }
+
+  /**
+   * @brief Axis that started the strongest jab on the last update.
+   * @return 0 for X, 1 for Y, 2 for Z, -1 when no axis started a jab.
+   */
+  int strongest() const
+  {
+    int axis = -1;
+    double best = 0.0;
+    const Jab* axes[] = {&x, &y, &z};
+    for(int i = 0; i < 3; i++)
+    {
+      if(axes[i]->trigger && axes[i]->intensity > best)
+      {
+        best = axes[i]->intensity;
+        axis = i;
+      }
+    }
+    return axis;
+  }
+
+  /** @brief Reset every axis (see Jab::reset()). */
+  void reset()
+  {
+    x.reset();
+    y.reset();
+    z.reset();
+  }
+
+  /**
    * @brief Adjust the detector frequency or smoothing behavior.
    * @param freq Frequency value to apply.
    * @return The frequency value that was set.
@@ -366,8 +600,8 @@ public:
   double frequency(double freq);
 
   /**
-   * @brief Get the current 3D jab score.
-   * @return The latest computed jab values for X, Y, and Z.
+   * @brief Get the current per-axis jab values.
+   * @return For each axis, its range signed by its direction while it jabs, 0 otherwise.
    */
   Coord3D current_value() const
   {
