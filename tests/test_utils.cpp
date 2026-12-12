@@ -312,8 +312,57 @@ TEST_CASE("LeakyIntegrator cutoff branch when timer pushes update", "[utils]")
     REQUIRE(v1 == Approx(1.0));
     REQUIRE(integrator.old_value == Approx(1.0));
 
-    double v2 = integrator.integrate(1.0, 0.0, 0.5, 100, fakeTimer);
+    double v2 = integrator.integrate(1.0, integrator.old_value, 0.5, 100, fakeTimer);
     REQUIRE(v2 == Approx(2.0));
+
+    // The oldValue argument is the history, whatever the member holds.
+    double v3 = integrator.integrate(1.0, 5.0, 0.5, 100, fakeTimer);
+    REQUIRE(v3 == Approx(6.0));
+}
+
+TEST_CASE("LeakyIntegrator takes its period from the freq argument", "[utils]")
+{
+    using puara_gestures::utils::getCurrentTimeMilliseconds;
+
+    // Member frequency 1 Hz (1000 ms). The call asks for 1000 Hz (1 ms).
+    puara_gestures::utils::LeakyIntegrator integrator(0.0, 0.0, 0.5, 1, 0);
+
+    // Last leak step 500 ms ago: past the 1 ms period of the argument,
+    // inside the 1000 ms period of the member, so the call must leak.
+    unsigned long long timer = getCurrentTimeMilliseconds() - 500;
+    REQUIRE(integrator.integrate(1.0, 2.0, 0.5, 1000, timer) == Approx(2.0)); // 1 + 2*0.5
+
+    // A member frequency of 0 with freq > 0 used to divide by zero.
+    puara_gestures::utils::LeakyIntegrator untimed(0.0, 0.0, 0.5, 0, 0);
+    unsigned long long untimedTimer = 0;
+    REQUIRE(untimed.integrate(1.0, 2.0, 0.5, 100, untimedTimer) == Approx(2.0));
+    REQUIRE(untimedTimer > 0);
+}
+
+TEST_CASE("LeakyIntegrator advances a caller-owned timer", "[utils]")
+{
+    using puara_gestures::utils::getCurrentTimeMilliseconds;
+
+    puara_gestures::utils::LeakyIntegrator integrator(0.0, 0.0, 0.5, 1, 0); // 1 Hz, 1000 ms
+    unsigned long long timer = 0;
+
+    // A full period has passed since timer = 0: leak step, and the caller's
+    // timer (not the member) is stamped with the current time.
+    const unsigned long long before = getCurrentTimeMilliseconds();
+    REQUIRE(integrator.integrate(2.0, 0.5, timer) == Approx(2.0));
+    REQUIRE(timer >= before);
+    REQUIRE(timer <= getCurrentTimeMilliseconds());
+    REQUIRE(integrator.timer == 0);
+
+    // Same period: the reading accumulates without leak and the timer stays.
+    const unsigned long long stamped = timer;
+    REQUIRE(integrator.integrate(2.0, 0.5, timer) == Approx(4.0)); // 2 + 2
+    REQUIRE(timer == stamped);
+
+    // Last step two periods ago: leak again and stamp the timer again.
+    timer = stamped - 2000;
+    REQUIRE(integrator.integrate(2.0, 0.5, timer) == Approx(4.0)); // 2 + 4*0.5
+    REQUIRE(timer >= stamped);
 }
 
 // maprange.h
