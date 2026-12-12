@@ -156,6 +156,7 @@ public:
           active = true;
           onset = true;
           startTime = timeMs;
+          duration = 0.0;
           samples = 0;
           belowCount = 0;
         }
