@@ -156,7 +156,12 @@ inline Coord3D slerp(const Coord3D& a, const Coord3D& b, double t)
   double theta = std::acos(c);
   if(c < -0.9995)
   {
-    return rotate(axisAngle(perpendicular(a), t * theta), a);
+    // Turn about the normal of both vectors (any perpendicular axis when
+    // they are exactly opposite), which keeps the path on their great circle.
+    Coord3D normal = cross(a, b);
+    double length = norm(normal);
+    Coord3D axis = length > 1e-9 ? scale(normal, 1.0 / length) : perpendicular(a);
+    return rotate(axisAngle(axis, t * theta), a);
   }
   double s = std::sin(theta);
   return normalize(add(
