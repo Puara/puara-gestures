@@ -40,7 +40,10 @@ namespace puara_gestures
    * with acceleration in g, ~0.3 works well; scale up for m/s^2. The
    * free-fall test is deterministic; `fallTime` uses the library monotonic
    * clock. It behaves identically in an Arduino `loop()`, a thread, or an
-   * ossia score process. Header-only, doubles only, no STL/Boost.
+   * ossia score process. The `update(magnitude, timeMs)` and
+   * `update(accel, timeMs)` overloads take the time from the caller, for
+   * recorded data, a host clock, or tests. Header-only, doubles only, no
+   * STL/Boost.
    *
    * Example usage with tied data:
    * @code
@@ -115,7 +118,23 @@ public:
    */
   double update(double mag)
   {
-    long now = puara_gestures::utils::getCurrentTimeMicroseconds() / 1000LL;
+    return Freefall::update(
+        mag, static_cast<long>(puara_gestures::utils::getCurrentTimeMilliseconds()));
+  }
+
+  /**
+   * @brief Update from a pre-computed acceleration magnitude at a given time.
+   *
+   * Same as `update(double)`, with the time of the sample given by the caller
+   * in milliseconds on any monotonic clock. Use it to analyse recorded data,
+   * to follow a host's own clock (an audio callback, a score transport), or
+   * to test the detector with exact timings.
+   * @param mag Current acceleration magnitude.
+   * @param timeMs Time of this sample in milliseconds.
+   * @return 1 while in free-fall, 0 otherwise.
+   */
+  double update(double mag, long timeMs)
+  {
     magnitude = mag;
     onset = false;
     landed = false;
@@ -126,9 +145,9 @@ public:
       {
         freefall = true;
         onset = true;
-        startTime = now;
+        startTime = timeMs;
       }
-      fallTime = static_cast<double>(now - startTime);
+      fallTime = static_cast<double>(timeMs - startTime);
     }
     else
     {
@@ -149,9 +168,24 @@ public:
    */
   double update(Coord3D accel)
   {
+    return Freefall::update(
+        accel, static_cast<long>(puara_gestures::utils::getCurrentTimeMilliseconds()));
+  }
+
+  /**
+   * @brief Update from a `Coord3D` acceleration at a given time.
+   *
+   * Same as `update(Coord3D)`, with the time of the sample given by the
+   * caller in milliseconds on any monotonic clock.
+   * @param accel Acceleration vector.
+   * @param timeMs Time of this sample in milliseconds.
+   * @return 1 while in free-fall, 0 otherwise.
+   */
+  double update(Coord3D accel, long timeMs)
+  {
     double mag
         = std::sqrt(accel.x * accel.x + accel.y * accel.y + accel.z * accel.z);
-    return Freefall::update(mag);
+    return Freefall::update(mag, timeMs);
   }
 
   /**

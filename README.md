@@ -215,6 +215,7 @@ impact.releaseThreshold = 0.8; // must fall below this to re-arm
 impact.minInterval = 30;       // ms refractory (0 = hysteresis only)
 
 impact.update(readAccelerationMagnitude());
+// or impact.update(value, timeMs) with timestamps from your own clock
 if (impact.strike) {
     triggerNote(impact.intensity); // one note-on per hit, with velocity
 }
@@ -260,6 +261,7 @@ phrase.offThreshold = 0.05;
 
 energy = shake.current_value();
 phrase.update();
+// or phrase.update(value, timeMs) with timestamps from your own clock
 if (phrase.onset)  { /* gesture started */ }
 if (phrase.offset) { /* gesture ended, phrase.duration ms long */ }
 ```
@@ -274,6 +276,7 @@ stillness.settleTime = 500;  // ms of quiet before "settled"
 
 activity = shake.current_value();
 stillness.update();
+// or stillness.update(value, timeMs) with timestamps from your own clock
 if (stillness.settled) snapshotPose();
 ```
 
@@ -286,6 +289,7 @@ freefall.threshold = 0.3; // g (near weightless)
 
 accel = readAcceleration(); // in g
 freefall.update();
+// or freefall.update(accel, timeMs) with timestamps from your own clock
 if (freefall.onset)  { /* dropped */ }
 if (freefall.landed) { /* caught / landed, freefall.fallTime = ms */ }
 ```
