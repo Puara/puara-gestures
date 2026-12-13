@@ -263,6 +263,39 @@ TEST_CASE("CircularBuffer retains most recent values", "[utils]")
     REQUIRE(buf.buffer[2] == Approx(2.0));
 }
 
+TEST_CASE("CircularBuffer resizes on the next add() after size changes", "[utils]")
+{
+    puara_gestures::utils::CircularBuffer<int> buf(4);
+    for(int i = 1; i <= 4; i++)
+        buf.add(i);
+    REQUIRE(buf.buffer.size() == 4);
+
+    // Shrinking keeps the newest values.
+    buf.size = 2;
+    CHECK(buf.buffer.capacity() == 4);
+    buf.add(5);
+    REQUIRE(buf.buffer.capacity() == 2);
+    REQUIRE(buf.buffer.size() == 2);
+    CHECK(buf.buffer[0] == 5);
+    CHECK(buf.buffer[1] == 4);
+
+    // Growing keeps every stored value and makes room for more.
+    buf.size = 5;
+    buf.add(6);
+    buf.add(7);
+    buf.add(8);
+    REQUIRE(buf.buffer.capacity() == 5);
+    REQUIRE(buf.buffer.size() == 5);
+    CHECK(buf.buffer[0] == 8);
+    CHECK(buf.buffer[4] == 4);
+
+    // A capacity set on buffer directly goes back to size on the next add().
+    buf.buffer.set_capacity(3);
+    buf.add(9);
+    CHECK(buf.buffer.capacity() == 5);
+    CHECK(buf.buffer[0] == 9);
+}
+
 // discretizer.h
 TEST_CASE("Discretizer detects changes in data flow", "[utils]")
 {
