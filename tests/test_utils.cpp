@@ -1,7 +1,9 @@
 #include <catch2/catch_all.hpp>
 #include <cmath>
+#include <cstdint>
 #include <puara/utils.h>
 #include <thread>
+#include <type_traits>
 
 using namespace Catch;
 using namespace puara_gestures::utils;
@@ -381,6 +383,80 @@ TEST_CASE("MapRange maps and preserves values when outMin == outMax", "[utils]")
     mapper.outMin = 2;
     mapper.outMax = 2;
     REQUIRE(mapper.range(5) == Approx(2.0));
+}
+
+TEST_CASE("MapRangeImpl maps in its own type", "[utils]")
+{
+    // int: 10-bit ADC to 8-bit PWM. The division truncates toward outMin.
+    puara_gestures::utils::MapRangeImpl<int> toPwm;
+    toPwm.inMin = 0;
+    toPwm.inMax = 1023;
+    toPwm.outMin = 0;
+    toPwm.outMax = 255;
+    static_assert(std::is_same_v<decltype(toPwm.range(0)), int>);
+    CHECK(toPwm.range(0) == 0);
+    CHECK(toPwm.range(512) == 127); // 127.6
+    CHECK(toPwm.range(1023) == 255);
+    CHECK(toPwm.current_in == 1023);
+
+    // Reversed output: 127.4 is rounded toward outMin (255), to 128.
+    toPwm.outMin = 255;
+    toPwm.outMax = 0;
+    CHECK(toPwm.range(512) == 128);
+
+    // MapRange computes in double and truncates toward 0, to 127.
+    puara_gestures::utils::MapRange mapper;
+    mapper.inMin = 0;
+    mapper.inMax = 1023;
+    mapper.outMin = 255;
+    mapper.outMax = 0;
+    CHECK(mapper.range(512) == 127);
+
+    // float
+    puara_gestures::utils::MapRangeImpl<float> unit;
+    unit.inMin = 0.0f;
+    unit.inMax = 10.0f;
+    unit.outMin = 0.0f;
+    unit.outMax = 1.0f;
+    static_assert(std::is_same_v<decltype(unit.range(0.0f)), float>);
+    CHECK(unit.range(2.5f) == Approx(0.25f));
+    CHECK(unit.range(-5.0f) == Approx(-0.5f));
+
+    // Small unsigned type with increasing ranges: computed in int, no overflow.
+    puara_gestures::utils::MapRangeImpl<std::uint8_t> percent;
+    percent.inMin = 0;
+    percent.inMax = 100;
+    percent.outMin = 0;
+    percent.outMax = 255;
+    CHECK(percent.range(50) == 127);
+    CHECK(percent.range(100) == 255);
+
+    // Same edge cases as MapRange.
+    toPwm.inMin = 5;
+    toPwm.inMax = 5;
+    CHECK(toPwm.range(7) == 255);
+    toPwm.inMax = 10;
+    toPwm.outMax = 255;
+    CHECK(toPwm.range(7) == 255);
+}
+
+TEST_CASE("MapRange keeps its float and int overloads", "[utils]")
+{
+    static_assert(
+        std::is_base_of_v<puara_gestures::utils::MapRangeImpl<double>, puara_gestures::utils::MapRange>);
+
+    puara_gestures::utils::MapRange mapper;
+    mapper.inMin = 0;
+    mapper.inMax = 10;
+    mapper.outMin = 0;
+    mapper.outMax = 1;
+    static_assert(std::is_same_v<decltype(mapper.range(1)), int>);
+    static_assert(std::is_same_v<decltype(mapper.range(1.0f)), float>);
+    static_assert(std::is_same_v<decltype(mapper.range(1.0)), double>);
+    CHECK(mapper.range(5.0) == Approx(0.5));
+    CHECK(mapper.range(5.0f) == Approx(0.5f));
+    CHECK(mapper.range(5) == 0);
+    CHECK(mapper.current_in == Approx(5.0));
 }
 
 // rollingminmax.h
