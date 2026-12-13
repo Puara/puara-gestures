@@ -43,7 +43,7 @@ namespace puara_gestures
    * fixed-size C array, so `Rhythm` is header-only and Arduino-friendly (no
    * STL containers, no Boost, no dynamic allocation). Timing uses the same
    * monotonic clock as @ref Button
-   * (`puara_gestures::utils::getCurrentTimeMicroseconds()`), which makes it
+   * (`puara_gestures::utils::getCurrentTimeMilliseconds()`), which makes it
    * work identically whether `update()` is called from an Arduino `loop()`,
    * a dedicated thread, or an ossia score process callback. The
    * `update(value, timeMs)` overload takes the time from the caller, for
@@ -192,9 +192,7 @@ public:
    */
   void update(int value)
   {
-    update(
-        value,
-        static_cast<long>(puara_gestures::utils::getCurrentTimeMicroseconds() / 1000ULL));
+    update(value, static_cast<long>(puara_gestures::utils::getCurrentTimeMilliseconds()));
   }
 
   /**
