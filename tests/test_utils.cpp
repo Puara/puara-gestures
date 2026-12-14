@@ -237,6 +237,107 @@ TEST_CASE("BlobDetector handles full array blob", "[blobDetector]")
 }
 // calibration.h not is this file
 
+// gyroCalibration.h
+TEST_CASE("GyroCalibration averages still readings into a bias", "[utils][gyroCalibration]")
+{
+    puara_gestures::utils::GyroCalibration cal(4, 1.0);
+    CHECK_FALSE(cal.calibrated);
+
+    // x alternates 1 and 3 (mean 2, population std dev 1), y is constant.
+    const puara_gestures::Coord3D readings[] = {
+        {1.0, -0.5, 0.25}, {3.0, -0.5, 0.25}, {1.0, -0.5, 0.75}, {3.0, -0.5, 0.75}};
+    CHECK_FALSE(cal.update(readings[0]));
+    CHECK_FALSE(cal.update(readings[1]));
+    CHECK_FALSE(cal.update(readings[2]));
+    CHECK(cal.count() == 3);
+    CHECK(cal.update(readings[3]));
+
+    CHECK(cal.calibrated);
+    CHECK_FALSE(cal.rejected);
+    CHECK(cal.count() == 0);
+    CHECK(cal.bias.x == Approx(2.0));
+    CHECK(cal.bias.y == Approx(-0.5));
+    CHECK(cal.bias.z == Approx(0.5));
+    CHECK(cal.stdDev.x == Approx(1.0));
+    CHECK(cal.stdDev.y == Approx(0.0).margin(1e-12));
+    CHECK(cal.stdDev.z == Approx(0.25));
+
+    const auto corrected = cal.apply({2.5, -0.5, 0.0});
+    CHECK(corrected.x == Approx(0.5));
+    CHECK(corrected.y == Approx(0.0).margin(1e-12));
+    CHECK(corrected.z == Approx(-0.5));
+}
+
+TEST_CASE("GyroCalibration rejects an attempt where the device moved", "[utils][gyroCalibration]")
+{
+    puara_gestures::utils::GyroCalibration cal(50, 1.0);
+
+    // A still attempt around a bias of (0.4, -1.2, 0.1) deg/s.
+    for (int i = 0; i < 50; ++i)
+    {
+        const double noise = (i % 2 == 0) ? 0.1 : -0.1;
+        cal.update({0.4 + noise, -1.2 - noise, 0.1 + noise});
+    }
+    REQUIRE(cal.calibrated);
+    CHECK(cal.bias.x == Approx(0.4));
+    CHECK(cal.bias.y == Approx(-1.2));
+    CHECK(cal.bias.z == Approx(0.1));
+
+    // The same bias with a 30 deg/s swing on y for 10 readings.
+    bool accepted = false;
+    for (int i = 0; i < 50; ++i)
+    {
+        const double swing = (i >= 20 && i < 30) ? 30.0 : 0.0;
+        accepted = cal.update({0.9, -1.2 + swing, 0.1});
+    }
+    CHECK_FALSE(accepted);
+    CHECK(cal.rejected);
+    CHECK(cal.stdDev.y > 1.0);
+    // The rejected attempt keeps the bias of the accepted one.
+    CHECK(cal.bias.x == Approx(0.4));
+    CHECK(cal.count() == 0);
+
+    // The next update starts a new attempt and clears rejected.
+    cal.update({0.4, -1.2, 0.1});
+    CHECK_FALSE(cal.rejected);
+    CHECK(cal.count() == 1);
+}
+
+TEST_CASE("GyroCalibration restart, reset and a sample count of 0", "[utils][gyroCalibration]")
+{
+    puara_gestures::utils::GyroCalibration cal(3, 1.0);
+    cal.update({5.0, 5.0, 5.0});
+    cal.update({5.0, 5.0, 5.0});
+    cal.restart();
+    CHECK(cal.count() == 0);
+    CHECK_FALSE(cal.calibrated);
+
+    // A sample count of 0 is treated as 1.
+    cal.samples = 0;
+    CHECK(cal.update({1.0, 2.0, 3.0}));
+    CHECK(cal.bias.z == Approx(3.0));
+
+    cal.reset();
+    CHECK_FALSE(cal.calibrated);
+    CHECK(cal.bias.x == 0.0);
+    CHECK(cal.apply({1.0, 2.0, 3.0}).y == 2.0);
+}
+
+TEST_CASE("GyroCalibration stays accurate with a large offset", "[utils][gyroCalibration]")
+{
+    // Welford keeps the variance of a small noise on a large mean, where the
+    // sum-of-squares formula loses it to rounding.
+    puara_gestures::utils::GyroCalibration cal(1000, 1.0);
+    for (int i = 0; i < 1000; ++i)
+    {
+        const double noise = (i % 2 == 0) ? 0.5 : -0.5;
+        cal.update({1.0e8 + noise, 0.0, 0.0});
+    }
+    REQUIRE(cal.calibrated);
+    CHECK(cal.bias.x == Approx(1.0e8));
+    CHECK(cal.stdDev.x == Approx(0.5).epsilon(1e-6));
+}
+
 // chrono.h
 TEST_CASE("getCurrentTimeMicroseconds is monotonic", "[utils]")
 {
