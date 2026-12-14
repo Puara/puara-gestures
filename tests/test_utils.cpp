@@ -1027,3 +1027,44 @@ TEST_CASE("Normalizer starts at outMin, as after reset()", "[utils][normalizer]"
     used.reset();
     REQUIRE(used.current_value == Approx(fresh.current_value));
 }
+
+// smooth.h
+TEST_CASE("Smooth averages the last size values", "[utils]")
+{
+    puara_gestures::utils::Smooth smoother(3);
+    CHECK(smoother.smooth(3.0) == Approx(3.0));
+    CHECK(smoother.smooth(6.0) == Approx(4.5));
+    CHECK(smoother.smooth(9.0) == Approx(6.0));
+    // 3 leaves the window of 3.
+    CHECK(smoother.smooth(12.0) == Approx(9.0));
+    CHECK(smoother.list.size() == 3);
+    CHECK(smoother.list.front() == 12.0);
+    CHECK(smoother.list.back() == 6.0);
+
+    smoother.clear();
+    CHECK(smoother.list.empty());
+    CHECK(smoother.smooth(1.0) == Approx(1.0));
+}
+
+TEST_CASE("Smooth applies a change of size on the next reading", "[utils]")
+{
+    puara_gestures::utils::Smooth smoother(4);
+    for (double v : {1.0, 2.0, 3.0, 4.0})
+        smoother.smooth(v);
+
+    // A smaller size keeps the newest values (4, 3 and 2), and 5 then pushes 2 out.
+    smoother.size = 3;
+    CHECK(smoother.smooth(5.0) == Approx(4.0));
+    CHECK(smoother.list.capacity() == 3);
+
+    smoother.size = 5;
+    CHECK(smoother.smooth(6.0) == Approx(4.5));
+    CHECK(smoother.list.size() == 4);
+}
+
+TEST_CASE("Smooth with a size of 0 keeps nothing and returns 0", "[utils]")
+{
+    puara_gestures::utils::Smooth smoother(0);
+    CHECK(smoother.smooth(5.0) == 0.0);
+    CHECK(smoother.list.empty());
+}

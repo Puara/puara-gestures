@@ -8,7 +8,7 @@
 */
 #pragma once
 
-#include <list>
+#include <boost/circular_buffer.hpp>
 #include <numeric>
 #include <puara/structs.h>
 
@@ -21,7 +21,9 @@ namespace puara_gestures::utils
  * @details Smooth stores the most recent values and returns their average. It is
  * intended for stabilizing noisy sensor readings in a small moving window.
  * The public field `size` defines how many values are kept. When the window
- * is full, the oldest reading is dropped as a new value arrives.
+ * is full, the oldest reading is dropped as a new value arrives. The history
+ * lives in a `boost::circular_buffer` allocated once, so a new reading does
+ * not allocate memory.
  *
  * Example:
  * @code{.cpp}
@@ -49,12 +51,19 @@ class Smooth
 {
 public:
   /**
-   * @brief History of the most recent values.
+   * @brief History of the most recent values, newest first.
+   *
+   * It is a `boost::circular_buffer` with a capacity of `size`. Reads such as
+   * `empty()`, `size()`, `front()`, `back()` and iteration work as they did
+   * on the earlier `std::list`.
    */
-  std::list<double> list;
+  boost::circular_buffer<double> list;
 
   /**
    * @brief Number of recent values to average.
+   *
+   * A change takes effect on the next `smooth()` or `updateList()`. A
+   * smaller size keeps the newest values.
    */
   std::size_t size = 0;
 
@@ -64,7 +73,8 @@ public:
    * @param Size Number of previous values to include in the average.
    */
   explicit Smooth(std::size_t Size = 50)
-      : size(Size)
+      : list(Size)
+      , size(Size)
       , sum(0.0)
   {
   }
@@ -87,14 +97,22 @@ public:
    */
   void updateList(double reading)
   {
-    list.push_front(reading);
-    sum += reading;
-
-    while (list.size() > static_cast<std::size_t>(size))
+    // size is public, so it can differ from the capacity of list.
+    if (list.capacity() != size)
+    {
+      list.set_capacity(size);
+      sum = std::accumulate(list.begin(), list.end(), 0.0);
+    }
+    if (list.capacity() == 0)
+    {
+      return;
+    }
+    if (list.full())
     {
       sum -= list.back();
-      list.pop_back();
     }
+    list.push_front(reading);
+    sum += reading;
   }
 
   /**
