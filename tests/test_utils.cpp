@@ -518,6 +518,36 @@ TEST_CASE("RollingMinMax tracks the min and max of a sliding window", "[utils]")
     REQUIRE(range5.max == Approx(12));
 }
 
+TEST_CASE("RollingMinMax drops values that leave the window", "[utils]")
+{
+    puara_gestures::utils::RollingMinMax<double> window(2);
+    CHECK(window.current_value.min == 0.0);
+    CHECK(window.current_value.max == 0.0);
+
+    window.update(-5.0);
+    window.update(3.0);
+    CHECK(window.current_value.min == -5.0);
+    CHECK(window.current_value.max == 3.0);
+
+    // -5 leaves the window of 2.
+    auto range = window.update(1.0);
+    CHECK(range.min == 1.0);
+    CHECK(range.max == 3.0);
+    CHECK(window.current_value.min == 1.0);
+    CHECK(window.current_value.max == 3.0);
+}
+
+TEST_CASE("RollingMinMax with a window of 0 returns the latest value", "[utils]")
+{
+    puara_gestures::utils::RollingMinMax<int> window(0);
+    auto range = window.update(7);
+    CHECK(range.min == 7);
+    CHECK(range.max == 7);
+    range = window.update(-2);
+    CHECK(range.min == -2);
+    CHECK(range.max == -2);
+}
+
 
 
 //threshold.h
