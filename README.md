@@ -348,6 +348,7 @@ The `include/puara/utils` folder contains small helpers for sensor and data proc
 - `wrap.h` — angle wrapping utilities
 - `discretizer.h` — detect value changes
 - `circularbuffer.h` — fixed-size history storage
+- `gyroCalibration.h`: gyroscope bias from readings taken at rest, with a check that the device did not move
 
 ## Documentation
 
