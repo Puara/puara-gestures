@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Sweep`: one trigger when a continuous signal moves by more than `threshold` within `windowMs` milliseconds, with its direction, its size, a low-pass filter (`smoothMs`), a minimum interval and a choice of direction (`watch`). It suits gestures read from a position, such as an arm that drops. `docs/sweep.md` compares it with `Jab`.
+
 ## 1.1.0
 
 This release adds 13 descriptors and 6 utility classes, reports each `Jab` as an event, and fixes bugs in `LeakyIntegrator`, `Spherical`, `Brush`, `RollingMinMax`, and the orientation filter that `Roll` and `Tilt` use. Each new class comes with host tests and an Arduino example.

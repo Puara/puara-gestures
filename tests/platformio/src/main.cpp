@@ -373,6 +373,31 @@ static void testJabDescriptor() {
   logResult(ok, name);
 }
 
+static void testSweepDescriptor() {
+  const char* name = "Sweep descriptor embedded sample";
+
+  puara_gestures::Sweep sweep;
+  sweep.threshold = 50.0;
+  sweep.windowMs = 500;
+
+  bool ok = true;
+  ok &= almostEqual(sweep.update(80.0, 0), 0.0);
+  ok &= almostEqual(sweep.update(50.0, 100), 0.0);
+  ok &= almostEqual(sweep.update(20.0, 200), -60.0);
+  ok &= sweep.trigger && sweep.direction == -1 && sweep.count == 1;
+  ok &= almostEqual(sweep.update(80.0, 300), 60.0);
+  ok &= sweep.trigger && sweep.direction == 1 && sweep.count == 2;
+
+  puara_gestures::Sweep filtered;
+  filtered.threshold = 50.0;
+  filtered.smoothMs = 100;
+  filtered.update(0.0, 0);
+  filtered.update(10.0, 100);
+  ok &= almostEqual(filtered.smoothed, 10.0 * (1.0 - std::exp(-1.0)));
+
+  logResult(ok, name);
+}
+
 static void testShakeDescriptor() {
   const char* name = "Shake descriptor embedded sample";
 
@@ -603,6 +628,7 @@ static void runEmbeddedTests() {
   testTouchDescriptor();
   testButtonDescriptor();
   testJabDescriptor();
+  testSweepDescriptor();
   testShakeDescriptor();
   testIMUFilters();
   testEmbeddedMagnetometerCalibration();
