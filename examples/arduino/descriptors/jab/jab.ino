@@ -1,85 +1,92 @@
 // Puara Gestures - Jab example
-// Shows how to detect directional impulse movements from accelerometer data
-// using Jab (1D), Jab2D, and Jab3D detectors.
+// Shows how to detect jabs (short, sharp swings) in accelerometer data with
+// Jab (one axis) and Jab3D (three axes).
 //
-// Each detector watches a rolling window of sensor values and reports a score
-// when a sudden directional change (max - min over last 10 samples) exceeds
-// a threshold.
+// Jab watches the range of the last samples on one axis (their maximum minus
+// their minimum, over 10 updates by default). When that range rises above
+// `threshold`, a jab starts:
+//   - `trigger` is true for that update only
+//   - `direction` is +1 for a swing up and -1 for a swing down
+//   - `intensity` holds the largest range reached during the jab
+//   - `count` goes up by one
+// `current_value()` returns the range signed by the direction while the jab
+// lasts, then 0.
 //
-// Three detectors are demonstrated side by side:
-//   - Jab   : single axis
-//   - Jab2D : two axes (X and Y)
-//   - Jab3D : three axes (X, Y, Z)
+// Jab3D runs one Jab on each axis (jab3d.x, jab3d.y and jab3d.z).
+// `triggered()` tells when any axis starts a jab, `strongest()` names the
+// axis that jabbed hardest, and `magnitude()` combines the three axes into
+// one value.
 //
-// Two usage patterns are shown across the examples:
-//   - Tied mode   : detector reads from an external variable automatically
-//   - Direct mode : pass the value to update() explicitly each loop
+// This sketch simulates an accelerometer (in g) at rest with gravity on Z,
+// and a jab every second: along X, along Y (down, then up on the next
+// round), then diagonal along X and Z. In a real project, replace
+// readAccel() with readings from your IMU.
 //
-// In a real project, replace the simulated values with readings from your IMU.
-//
-// Open the Arduino Serial Plotter to see all jab scores as live curves.
+// Open the Arduino Serial Plotter to see the jab values of each axis, the
+// magnitude, and the direction of the last jab on Y.
 
 #include <Arduino.h>
+#include <boost-embedded-190.h>
 #include <puara-gestures.h>
 
-// --- Jab 1D (tied mode) ---
-// Watches a single acceleration axis.
-// The detector reads from accel_x automatically each update().
-double accel_x = 0.0;
-puara_gestures::Jab jab{&accel_x};
+// --- Jab3D (tied mode) ---
+// Reads accel automatically on each update().
+puara_gestures::Coord3D accel;
+puara_gestures::Jab3D jab3d{&accel};
 
-// --- Jab2D (direct mode) ---
-// Watches X and Y axes independently.
-// Values are passed directly to update() instead of using a tied variable.
-puara_gestures::Jab2D jab2d;
+// --- Jab (direct mode) ---
+// Watches the Y axis alone. The value is passed to update() on each loop.
+puara_gestures::Jab jabY;
 
-// --- Jab3D (tied mode with Coord3D) ---
-// Watches all three axes. Tied to a Coord3D struct.
-puara_gestures::Coord3D accel3d;
-puara_gestures::Jab3D jab3d{&accel3d};
+// A short swing: half a sine wave of the given amplitude, lasting 80 ms.
+double swing(float t, float start, double amplitude) {
+  float u = (t - start) / 0.08;
+  return (u >= 0 && u < 1) ? amplitude * sin(PI * u) : 0.0;
+}
+
+// Simulated accelerometer, in g. The pattern repeats every 3 seconds.
+void readAccel(float t) {
+  float p = fmod(t, 3.0);
+  bool oddRound = (long)(t / 3.0) % 2;
+  accel.x = swing(p, 0.5, 3.0) + swing(p, 2.5, 2.5);
+  accel.y = swing(p, 1.5, oddRound ? 3.0 : -3.0);
+  accel.z = 1.0 + swing(p, 2.5, 2.5);  // gravity, then the diagonal jab
+}
 
 void setup() {
   Serial.begin(115200);
 
-  // Set the detection threshold for each detector.
-  // A jab fires when (max - min) over the last 10 samples exceeds this value.
-  // Note: Jab (1D) exposes threshold as a public member,
-  //       Jab2D and Jab3D expose it as a method that sets all axes at once.
-  jab.threshold = 5;   // 1D: direct member access
-  jab2d.threshold(5);  // 2D: sets x and y thresholds together
-  jab3d.threshold(5);  // 3D: sets x, y, and z thresholds together
+  // A jab starts when the range of the window rises above the threshold,
+  // in the unit of the data (g here). Jab exposes it as a member, and
+  // Jab3D as a method that sets the three axes at once.
+  jab3d.threshold(2.0);
+  jabY.threshold = 2.0;
 
-  Serial.println("jab1d,jab2d_x,jab2d_y,jab3d_x,jab3d_y,jab3d_z");
+  // Optional settings, shown with their default values:
+  jab3d.window(10);      // updates in the window
+  jab3d.minInterval(0);  // ms to wait after a jab before the next one
+
+  Serial.println("jab_x,jab_y,jab_z,magnitude,last_y_direction");
 }
 
 void loop() {
-  float t = millis() / 1000.0;  // elapsed time in seconds
+  readAccel(millis() / 1000.0);
 
-  // Simulate oscillating accelerometer motion on each axis.
-  // Different frequencies produce independent jab events per axis.
-  // Replace these with real IMU readings in your project.
-  accel_x   = sin(t * 2.0) * 8.0;  // 1D: single axis
-  accel3d.x = sin(t * 2.0) * 8.0;  // 3D: X axis (same motion as 1D for comparison)
-  accel3d.y = sin(t * 1.3) * 6.0;  // 3D: Y axis (different frequency)
-  accel3d.z = sin(t * 0.9) * 4.0;  // 3D: Z axis (slower, lower amplitude)
+  jab3d.update();        // tied mode: reads accel
+  jabY.update(accel.y);  // direct mode
 
-  // Update each detector
-  jab.update();                                      // tied mode: reads accel_x
-  jab2d.update(accel3d.x, accel3d.y);               // direct mode: values passed explicitly
-  jab3d.update();                                    // tied mode: reads accel3d
+  if (jab3d.triggered()) {
+    // A jab started on this update. jab3d.strongest() gives its axis
+    // (0 for X, 1 for Y, 2 for Z), and that axis describes the jab,
+    // for instance jab3d.y.direction and jab3d.y.intensity.
+  }
 
-  // Read the jab scores
-  double                   score1d = jab.current_value();
-  puara_gestures::Coord2D  score2d = jab2d.current_value();
-  puara_gestures::Coord3D  score3d = jab3d.current_value();
+  puara_gestures::Coord3D values = jab3d.current_value();
+  Serial.print(values.x);           Serial.print(",");
+  Serial.print(values.y);           Serial.print(",");
+  Serial.print(values.z);           Serial.print(",");
+  Serial.print(jab3d.magnitude());  Serial.print(",");
+  Serial.println(jabY.direction);
 
-  // Print all scores as CSV for Serial Plotter
-  Serial.print(score1d);    Serial.print(",");
-  Serial.print(score2d.x);  Serial.print(",");
-  Serial.print(score2d.y);  Serial.print(",");
-  Serial.print(score3d.x);  Serial.print(",");
-  Serial.print(score3d.y);  Serial.print(",");
-  Serial.println(score3d.z);
-
-  delay(10);  // ~100 Hz update rate
+  delay(10);  // about 100 Hz
 }

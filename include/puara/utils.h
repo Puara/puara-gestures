@@ -23,10 +23,15 @@
 #include <puara/utils/chrono.h>
 #include <puara/utils/circularbuffer.h>
 #include <puara/utils/discretizer.h>
+#include <puara/utils/gyroCalibration.h>
 #include <puara/utils/includeEigen.h>
 #include <puara/utils/leakyintegrator.h>
 #include <puara/utils/maprange.h>
+#include <puara/utils/oneeuro.h>
+#include <puara/utils/peakdetector.h>
+#include <puara/utils/normalizer.h>
 #include <puara/utils/rollingminmax.h>
+#include <puara/utils/schmitttrigger.h>
 #include <puara/utils/smooth.h>
 #include <puara/utils/threshold.h>
 #include <puara/utils/wrap.h>

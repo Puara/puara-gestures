@@ -47,6 +47,32 @@ jobs:
           cd build
           ctest -V -C Release
 
+  # Builds tests/cmake-consumer, which uses the root CMakeLists.txt through
+  # add_subdirectory and links puara::gestures, once with the bundled Boost
+  # and once with the system Boost.
+  CMake-Consumer:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        bundled_boost: [ON, OFF]
+    steps:
+      - name: Checkout Project
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Dependencies
+        run: sudo apt update -yqq && sudo apt -yqq install libboost-dev
+
+      - name: Configure
+        run: cmake -S tests/cmake-consumer -B build -DPUARA_GESTURES_BUNDLED_BOOST=${{ matrix.bundled_boost }}
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Run
+        run: ctest --test-dir build -V
+
   PlatformIO-Tests-with-3rd-Party-Libraries:
     runs-on: ubuntu-latest
     steps:

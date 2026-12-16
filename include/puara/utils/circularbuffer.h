@@ -44,13 +44,23 @@ class CircularBuffer
 {
 public:
   /**
-   * @brief Requested capacity for the circular buffer.
-   * */
+   * @brief Capacity of the buffer (10 by default).
+   *
+   * `size` is public, and code can change it at any time. The next `add()`
+   * then resizes `buffer` to the new size. When the new size is smaller than
+   * the number of stored values, the oldest values are dropped and the
+   * newest `size` values are kept. For a capacity that never changes, use the
+   * `CircularBuffer(capacity)` constructor.
+   */
   std::size_t size = 10;
 
   /**
-   * @brief Underlying storage for circular buffer elements.
-   * */
+   * @brief Underlying storage for circular buffer elements, newest first.
+   *
+   * Read the values here (`buffer[0]` is the last value added). A capacity
+   * set directly on `buffer` is reset to `size` by the next `add()`, so
+   * change `size` to resize the buffer.
+   */
   boost::circular_buffer<T> buffer = boost::circular_buffer<T>(size);
 
   CircularBuffer(const CircularBuffer&) = default;
@@ -71,13 +81,18 @@ public:
   explicit CircularBuffer(std::size_t capacity) : size(capacity), buffer(capacity) {}
 
   /**
-   * @brief Add an element to the circular buffer.
+   * @brief Add an element at the front of the circular buffer.
+   *
+   * If `size` changed since the last call, the buffer is first resized to
+   * `size` (see `size`). When the buffer is full, the oldest element is
+   * dropped.
    *
    * @param element The value to push into the buffer.
    * @return T The same element that was added.
    */
   T add(const T& element)
   {
+    // size is public, so it can differ from the capacity of buffer.
     if (buffer.capacity() != size){
       buffer.set_capacity(size);
     }

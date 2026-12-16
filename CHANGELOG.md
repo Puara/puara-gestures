@@ -1,0 +1,81 @@
+# Changelog
+
+## 1.1.0
+
+This release adds 13 descriptors and 6 utility classes, reports each `Jab` as an event, and fixes bugs in `LeakyIntegrator`, `Spherical`, `Brush`, `RollingMinMax`, and the orientation filter that `Roll` and `Tilt` use. Each new class comes with host tests and an Arduino example.
+
+### Breaking changes
+
+`Jab`, `Jab2D` and `Jab3D` now report each jab as an event, with its direction and strength. Code written for the earlier behaviour still compiles, but it gets different values:
+
+- `Jab::threshold` is a `double`. It was an `int`, which truncated a threshold such as 2.5 to 2.
+- `current_value()` returns the range of the window signed by the direction of the jab while the jab lasts, then 0. Before, it kept the last range above the threshold until the next jab.
+- The sign gives the direction of the swing that started the jab (positive for a swing up, negative for a swing down), whatever the rest value of the axis, gravity included. Before, the value was negative only when both the minimum and the maximum of the window were negative.
+
+Projects that need the earlier behaviour can stay on v0.2.0, or on commit `30eaf89` (the last state of `development` before this change, where `jab.h` differs from v0.2.0 only in its documentation). For instance:
+
+- PlatformIO: `lib_deps = https://github.com/Puara/puara-gestures.git#v0.2.0`
+- CMake FetchContent: `GIT_TAG v0.2.0`
+- git submodule: `git -C <path-to-puara-gestures> checkout v0.2.0`
+
+### Added
+
+#### Descriptors
+
+- `Breath`: envelope, blowing gate, articulation (tonguing), and blow or draw polarity from a breath pressure sensor (#127).
+- `Derivative`: velocity, acceleration, and jerk of a continuous signal (#128).
+- `Envelope`: amplitude follower with separate attack and release (#121).
+- `Freefall`: detection of weightlessness and drops, with the length of the fall (#133).
+- `Heading`: tilt-compensated compass heading from accelerometer and magnetometer data (#125).
+- `Impact`: detection of percussive strikes (#122).
+- `MultiTouch`: pinch and spread, twist, and pan from two touch points (#126).
+- `Pointer`, `PointerSphere`, and `PointerPlane`: pointing direction from a device orientation, with calibration during use, projected onto a sphere (a dome) or a plane (a screen) (#137). `docs/pointer.md` describes the design and the calibration gestures.
+- `Rhythm`: frequency, tempo, time signature, and subdivision of discrete inputs such as button taps (#118).
+- `Ribbon`: position, slide velocity, direction, and taps on a 1D touch strip (#134).
+- `Segmenter`: segmentation of a movement into phrases (#129).
+- `Spin` and `Spin3D`: rotation speed, accumulated angle, and turn count from gyroscope data (#124).
+- `Stillness`: detection of a device held still (#130).
+
+`Freefall`, `Impact`, `Rhythm`, `Segmenter`, and `Stillness` also take the time of each sample in milliseconds (`update(value, timeMs)`), for recorded data or a host clock (#138, #143).
+
+#### Utilities
+
+- `OneEuro`: the 1€ filter (low-pass smoothing that adapts its cutoff to the speed of the signal) (#120).
+- `SchmittTrigger`: gate with hysteresis (#123).
+- `PeakDetector`: local maxima and minima (#131).
+- `Normalizer`: auto-ranging of a signal to an output range (#132).
+- `MapRangeImpl<T>`: `MapRange` with its ranges stored and computed in any numeric type (#149). Its documentation explains the integer truncation and the overflow on boards with a 16-bit `int` (#75).
+- `GyroCalibration`: gyroscope bias from readings taken at rest, with a check that the device did not move (#152, #116).
+
+#### Jab
+
+- `Jab`: `trigger` (true only on the update where a jab starts), `direction`, `intensity` (largest range of the last jab), `count`, `minInterval` (milliseconds between two jabs), `window()` (window length in samples, 10 by default), `reset()` and `update(value, timeMs)` for recorded data or a host clock.
+- `Jab2D` and `Jab3D`: `update(reading, timeMs)`, `window()`, `minInterval()`, `triggered()`, `strongest()` (the axis that jabbed hardest on the last update), `magnitude()` (sqrt of the summed squares of the per-axis values, one value for a jab in any direction, #49) and `reset()`.
+
+#### Build, examples, and documentation
+
+- A root `CMakeLists.txt` with the `puara::gestures` target, and options to use the bundled or an existing Boost and Eigen (#142, #76). CI builds `tests/cmake-consumer` against it with both Boost settings.
+- Arduino examples for every new class, and for `BrushRubDetector`, `Roll`, `Shake`, `Tilt_Roll`, and `TouchArrayGestureDetector` (#144, #96, #99, #100, #101, #103).
+- A README section for each new class.
+
+### Changed
+
+- `Smooth` keeps its history in a `boost::circular_buffer` (#151, #58). Its output is the same within rounding (a comparison over random readings, sizes, and clears differed by at most 3e-13).
+- `RollingMinMax` finds its range with `boost::minmax_element` (#150, #69).
+- `MapRange` derives from `MapRangeImpl<double>`. Code that uses `MapRange` needs no change.
+- The classes that need milliseconds call `utils::getCurrentTimeMilliseconds()` directly (#83, #84, #147). The timestamps do not change.
+- The descriptor tests moved to one file per descriptor in `tests/descriptors/` (#135). The tests of the new time-based descriptors pass explicit times and no longer wait on the clock (#138, #143).
+- The Arduino library is published only from pushes to `main`. Other branches run the generate, compile, and lint jobs as checks.
+
+### Fixed
+
+- `LeakyIntegrator::integrate()` now uses its `oldValue` and `freq` arguments and updates `timerValue`. It read the members `old_value` and `frequency` and updated the member `timer` (#140, #136, #82).
+- Copying a `Spherical` bound the `yaw`, `pitch`, and `r` aliases of the copy to the original. They now refer to the copy's own fields (#141, #139).
+- A negative `Brush` was reset to 0 at the first pause, and the next stroke started from the old integrator history, so `Brush` grew across pauses in the negative direction. It now decays like a positive one, and `reset()` also clears the integrator history (#145).
+- The bundled IMU_Sensor_Fusion (the orientation filter that `Roll` and `Tilt` use) estimated the y and z gyroscope bias from the x axis. It now has the upstream fix (#153, malloch/IMU_Sensor_Fusion#8).
+- `RollingMinMax` compiles as C++17 without warnings (it used C++20 designated initializers) and starts `current_value` at zero before the first `update()` (#150).
+- The `jab` and `tilt` Arduino examples compile for the ESP32 (#144).
+
+### Removed
+
+- `Jab2D::frequency()` and `Jab3D::frequency()`. They were declared without a definition, so any call failed at link time.

@@ -25,6 +25,51 @@ TEST_CASE("Spherical alias fields work as expected", "[structs]")
     REQUIRE(s.distance == Approx(9.75));
 }
 
+TEST_CASE("Spherical copies keep their aliases on their own fields", "[structs]")
+{
+    // Copy construction from a source that is then destroyed (#139).
+    auto* source = new puara_gestures::Spherical{};
+    source->azimuth = 0.25;
+    source->elevation = 0.5;
+    source->distance = 2.0;
+    source->roll = 0.75;
+
+    puara_gestures::Spherical copy(*source);
+    REQUIRE(&copy.yaw == &copy.azimuth);
+    REQUIRE(&copy.pitch == &copy.elevation);
+    REQUIRE(&copy.r == &copy.distance);
+    delete source;
+
+    REQUIRE(copy.yaw == Approx(0.25));
+    REQUIRE(copy.pitch == Approx(0.5));
+    REQUIRE(copy.r == Approx(2.0));
+    REQUIRE(copy.roll == Approx(0.75));
+
+    // Writing through an alias of the copy changes the copy only.
+    puara_gestures::Spherical original{};
+    original.distance = 1.0;
+    puara_gestures::Spherical second(original);
+    second.r = 5.0;
+    REQUIRE(second.distance == Approx(5.0));
+    REQUIRE(original.distance == Approx(1.0));
+
+    // Copy assignment (deleted before the fix) copies the values.
+    puara_gestures::Spherical assigned{};
+    assigned = second;
+    REQUIRE(&assigned.r == &assigned.distance);
+    REQUIRE(assigned.r == Approx(5.0));
+    assigned.yaw = -1.0;
+    REQUIRE(second.azimuth == Approx(0.0));
+
+    // Copies in a container refer to their own element.
+    std::vector<puara_gestures::Spherical> points(2);
+    points[0].distance = 3.0;
+    points.push_back(points[0]);
+    points.resize(10);  // reallocates and copies every element
+    REQUIRE(&points[2].r == &points[2].distance);
+    REQUIRE(points[2].r == Approx(3.0));
+}
+
 TEST_CASE("DiscreteArray and MinMax basic behavior", "[structs]")
 {
     puara_gestures::DiscreteArray da(4);
