@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.1
+
+This release fixes the direction of `Spin` with clang 19 and the build of the Doxygen documentation.
+
+### Fixed
+
+- `Spin` and `Spin3D` set `direction` to 0 for a negative rate when built with clang 19 at `-O1` or above (an optimizer bug in LLVM 19). The direction now comes from the sign bit, which gives the same values with clang 19, clang 22, and GCC (#157).
+- The PDF build of the Doxygen documentation stopped on the Greek letter θ in `docs/pointer.md`, so the HTML documentation on GitHub Pages stayed at its July version (#156).
+
+### Changed
+
+- The Doxygen workflow deploys the HTML documentation when the PDF build fails (#156).
+- The README, the `Jab` documentation, and this CHANGELOG name version 1.0.0 of the Arduino library (tag `v1.0` of puara-gestures-arduino) as the one that keeps the earlier `Jab` (#156).
+
 ## 1.1.0
 
 This release adds 13 descriptors and 6 utility classes, reports each `Jab` as an event, and fixes bugs in `LeakyIntegrator`, `Spherical`, `Brush`, `RollingMinMax`, and the orientation filter that `Roll` and `Tilt` use. Each new class comes with host tests and an Arduino example.
