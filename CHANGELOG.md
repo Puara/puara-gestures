@@ -17,6 +17,7 @@ Projects that need the earlier behaviour can stay on v0.2.0, or on commit `30eaf
 - PlatformIO: `lib_deps = https://github.com/Puara/puara-gestures.git#v0.2.0`
 - CMake FetchContent: `GIT_TAG v0.2.0`
 - git submodule: `git -C <path-to-puara-gestures> checkout v0.2.0`
+- Arduino IDE: version 1.0.0 of puara-gestures in the Library Manager (tag `v1.0` of Puara/puara-gestures-arduino)
 
 ### Added
 

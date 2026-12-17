@@ -5,7 +5,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 
 ## What this library gives you
 
-- `Jab`, `Jab2D`, `Jab3D`: one trigger per jab with its direction and strength, on 1, 2 or 3 axes (the behaviour changed after v0.2.0, see [CHANGELOG.md](CHANGELOG.md)).
+- `Jab`, `Jab2D`, `Jab3D`: one trigger per jab with its direction and strength, on 1, 2 or 3 axes (the behaviour changed after v0.2.0, and after version 1.0.0 of the Arduino library, see [CHANGELOG.md](CHANGELOG.md)).
 - `Shake`, `Shake2D`, `Shake3D` — smooth motion energy tracking for vibration and shaking.
 - `Tilt` and `Roll` — orientation signals from 9DoF IMU data.
 - `Spin`, `Spin3D` — rotation speed, accumulated angle and turn counting from gyroscope data.
