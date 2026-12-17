@@ -55,7 +55,9 @@ namespace puara_gestures
  * @note Before this version, `threshold` was an `int`, `current_value()`
  * kept the last range above the threshold forever and its sign only
  * reflected whether both extremes were negative. Pin puara-gestures v0.2.0
- * (or any commit before this change) for that behaviour. See CHANGELOG.md.
+ * (or any commit before this change) for that behaviour. In the Arduino IDE,
+ * install version 1.0.0 of the library (tag v1.0 of puara-gestures-arduino).
+ * See CHANGELOG.md.
  *
  * You can also tie an external variable and call `update()` without
  * arguments. `Jab2D` and `Jab3D` follow the same pattern for 2D and 3D axes.

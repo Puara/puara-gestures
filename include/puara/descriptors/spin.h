@@ -216,7 +216,10 @@ private:
     angle += rate * dt;
     revolutions = (revolution != 0.0) ? angle / revolution : 0.0;
     turns = static_cast<long>(revolutions);  // truncates toward zero
-    direction = (rate > 0.0) ? 1 : (rate < 0.0) ? -1 : 0;
+    // The sign bit gives the direction. clang 19 with optimization dropped
+    // the `rate < 0.0` test of a chained comparison here and returned 0
+    // for a negative rate.
+    direction = (rate == 0.0 || std::isnan(rate)) ? 0 : (std::signbit(rate) ? -1 : 1);
     return velocity;
   }
 
