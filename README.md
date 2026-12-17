@@ -22,6 +22,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 - `Derivative` — velocity, acceleration and jerk from a continuous position signal.
 - `Segmenter` — split an activity signal into movement phrases (onset/offset + duration).
 - `Stillness` — detect held-still moments and how long they last, from an activity signal.
+- `Sweep`: one trigger when a position (an arm elevation, a slider, a distance) moves far enough within a given time, with its direction and size.
 - `Freefall` — detect free-fall (near-weightless) moments and their duration from acceleration.
 - `Pointer`, `PointerSphere` and `PointerPlane`: where a handheld device points (from a quaternion or the W3C angles of a phone browser), calibrated in use, and where that lands on a dome or a screen.
 - `utils/` — reusable helpers for smoothing, thresholds, mapping, timing, and sensor support.
@@ -46,6 +47,7 @@ Instead of reading raw acceleration or touch values, you can get:
 - breath control: loudness envelope, note on/off, tonguing and blow/draw
 - velocity, acceleration and jerk from any position-like sensor
 - phrase boundaries (gesture start/end and duration) from an activity signal
+- arms that drop or rise, and faders thrown to one end, as events with a direction and a size
 - held-still detection with a settle time, to freeze or snapshot on stillness
 - free-fall detection for throw-, catch- or drop-activated gestures
 - a pointing direction that stays on target without a magnetometer, and the cursor position on a dome or a screen
@@ -283,6 +285,23 @@ stillness.update();
 if (stillness.settled) snapshotPose();
 ```
 
+### Sweep (an arm that drops)
+
+```cpp
+puara_gestures::Sweep drop;
+drop.threshold = 54.0;   // change that starts a sweep, in the unit of the data
+drop.windowMs = 600;     // ms the change may take
+drop.smoothMs = 120;     // low-pass filter (0 = off)
+drop.minInterval = 1500; // ms between two sweeps
+drop.watch = puara_gestures::Sweep::Down; // Up, Down or Both
+
+drop.update(readElevation());
+// or drop.update(value, timeMs) with timestamps from your own clock
+if (drop.trigger) startSection(drop.intensity);
+```
+
+The [Sweep and Jab guide](docs/sweep.md) compares the two detectors and helps choose one.
+
 ### Free-fall detection
 
 ```cpp
@@ -353,6 +372,7 @@ The `include/puara/utils` folder contains small helpers for sensor and data proc
 ## Documentation
 
 - API reference (Doxygen, built from `main`): https://puara.github.io/puara-gestures/
+- [Sweep and Jab: choosing between them](docs/sweep.md): what each detector reads, the same gestures seen by both, and the settings of `Sweep`.
 - [Pointing at a dome or a screen](docs/pointer.md): conventions, calibration and projection for `Pointer`, `PointerSphere` and `PointerPlane`.
 
 ## Build
