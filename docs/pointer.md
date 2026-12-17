@@ -120,7 +120,7 @@ if (dome.update(pointer.direction)) {
 
 ### Parallax
 
-A user at the centre of the dome sees the dome's azimuth and elevation as their own pointing angles. A user at distance d from the centre who points at angle θ from their offset lands `asin(d · sin θ / R)` away from the point a centred user would reach. The error peaks at `asin(d / R)` when the user points across the offset:
+A user at the centre of the dome sees the dome's azimuth and elevation as their own pointing angles. A user at distance d from the centre who points at an angle theta from their offset lands `asin(d · sin(theta) / R)` away from the point a centred user would reach. The error peaks at `asin(d / R)` when the user points across the offset:
 
 | Seat distance d (R = 9 m) | Largest error |
 |---|---|

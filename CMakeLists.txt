@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21...3.31)
 
 project(
   puara-gestures
-  VERSION 1.1.0
+  VERSION 1.1.1
   DESCRIPTION "High-level gestural descriptors for digital musical instruments"
   HOMEPAGE_URL "https://github.com/Puara/puara-gestures"
   LANGUAGES CXX

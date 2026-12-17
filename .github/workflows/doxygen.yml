@@ -33,7 +33,10 @@ jobs:
         run: |
           doxygen Doxyfile
 
+      # A failed PDF build leaves the HTML documentation to deploy without
+      # the PDF. The job log still shows the failed step.
       - name: Build PDF documentation
+        continue-on-error: true
         run: |
           if [ -d docs/doxygen/latex ]; then
             cd docs/doxygen/latex
