@@ -96,7 +96,10 @@ public:
   unsigned int tripleTap = 0;
   bool hold = false;
   unsigned int pressTime = 0;
-  unsigned int threshold = 1;
+  /**
+   * @brief Input level at or above which the button counts as pressed.
+   */
+  double threshold = 1;
   unsigned int countInterval = 200;
   unsigned int holdInterval = 5000;
 
@@ -106,10 +109,9 @@ public:
    * This method updates internal tap/hold state using the provided value.
    * @param value Current button input value.
    */
-  void update(int value)
+  void update(double value)
   {
     long currentTime = static_cast<long>(puara_gestures::utils::getCurrentTimeMilliseconds());
-    value = value;
     if(value >= threshold)
     {
       if(!press)
