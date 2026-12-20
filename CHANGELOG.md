@@ -6,6 +6,10 @@
 
 - `Sweep`: one trigger when a continuous signal moves by more than `threshold` within `windowMs` milliseconds, with its direction, its size, a low-pass filter (`smoothMs`), a minimum interval and a choice of direction (`watch`). It suits gestures read from a position, such as an arm that drops. `docs/sweep.md` compares it with `Jab`.
 
+### Fixed
+
+- `Button`: `update()` takes a `double` and `threshold` is a `double`. A fractional threshold was truncated (0.5 became 0, so every input counted as pressed), a fractional input such as 0.7 was truncated to 0, and a negative input counted as pressed because it was compared as an unsigned number.
+
 ## 1.1.1
 
 This release fixes the direction of `Spin` with clang 19 and the build of the Doxygen documentation.

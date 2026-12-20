@@ -52,3 +52,22 @@ TEST_CASE("Button descriptor tracks taps, press time, and hold", "[descriptors][
 
   CHECK(holdButton.hold == true);
 }
+
+TEST_CASE("Button compares fractional and negative inputs with a fractional threshold", "[descriptors][button]")
+{
+  Button button;
+  button.threshold = 0.5;
+
+  button.update(0.4);
+  CHECK(button.press == false);
+  button.update(0.7);
+  CHECK(button.press == true);
+  button.update(0.2);
+  CHECK(button.press == false);
+
+  Button signedInput;
+  signedInput.update(-1.0);
+  CHECK(signedInput.press == false);
+  signedInput.update(1.0);
+  CHECK(signedInput.press == true);
+}
