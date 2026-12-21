@@ -300,6 +300,7 @@ private:
 class Jab2D
 {
 public:
+  /** @brief Jab detectors of the X and Y axes, with their own settings and outputs. */
   Jab x{}, y{};
 
   Jab2D() = default;
@@ -485,6 +486,7 @@ public:
 class Jab3D
 {
 public:
+  /** @brief Jab detectors of the X, Y and Z axes, with their own settings and outputs. */
   Jab x{}, y{}, z{};
 
   Jab3D() = default;

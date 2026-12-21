@@ -44,10 +44,14 @@ namespace puara_gestures
    *   - `distanceDelta` / `rotationDelta` : per-update change, i.e. pinch and
    *                       twist velocity.
    *
-   * The first `update()` (or a call to `anchor()`) sets the reference that
-   * `scale`/`spread`/`rotation` are measured against — call `anchor()` when a
-   * new two-finger gesture begins (e.g. on second-finger-down). It keeps no
-   * timing state and uses only doubles, so it behaves identically in an
+   * The first `update()` sets the reference that `scale`, `spread` and
+   * `rotation` are measured against. When a new two-finger gesture begins
+   * (on second-finger-down, for example), call `reset()` before its first
+   * `update()`, so that update takes the new geometry as the reference.
+   * `anchor()` takes the geometry of the last `update()` as the reference, so
+   * call it after an update. Called before the first update of a gesture, it
+   * keeps the previous geometry, and `scale` then stays at 1. The class keeps
+   * no timing state and uses only doubles, so it behaves identically in an
    * Arduino `loop()`, a thread, or an ossia score process. Header-only, no
    * STL/Boost/allocation.
    *
@@ -165,8 +169,11 @@ public:
   }
 
   /**
-   * @brief Anchor the reference for `scale`/`spread`/`rotation` to the current
-   * geometry. Call this when a new two-finger gesture begins.
+   * @brief Take the geometry of the last `update()` as the reference for
+   * `scale`, `spread` and `rotation`.
+   *
+   * Call it after an update. To start a new gesture, call `reset()` before
+   * its first update.
    */
   void anchor()
   {

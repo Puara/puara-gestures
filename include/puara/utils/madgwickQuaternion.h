@@ -13,6 +13,8 @@
 #include <puara/structs.h>
 #include <puara/utils/chrono.h>
 
+namespace puara_gestures {
+
 /**
  * @class MadgwickQuaternionFilter
  * @brief MadgwickQuaternionFilter for 9-DoF IMU orientation estimation.
@@ -32,7 +34,7 @@
  *
  * Example:
  * @code{.cpp}
- *   #include <puara/descriptors/madgwickQuaternion.h>
+ *   #include <puara/utils/madgwickQuaternion.h>
  *
  *   void example() {
  *       puara_gestures::MadgwickQuaternionFilter filter(0.1);
@@ -52,37 +54,53 @@
  *   }
  * @endcode
  */
-
-namespace puara_gestures {
-
 struct MadgwickQuaternionFilter {
-    // beta : Fusion gain for the Madgwick algorithm.
-    // Larger values make the filter correct drift faster,
-    // while smaller values make the output smoother.
-    // Default is 0.1.
+    /**
+     * @brief Fusion gain (default 0.1). Larger values correct the gyroscope
+     * drift faster, and smaller values give a smoother output.
+     */
     double beta{0.1};
+    /** @brief Current orientation (see `getQuaternion()`). */
     Quaternion quaternion;
+    /** @brief Time of the last update, in microseconds (0 before the first one). */
     uint64_t lastUpdateMicros = 0;
 
+    /**
+     * @brief Construct a filter at the identity orientation.
+     * @param beta_ Fusion gain (see `beta`).
+     */
     explicit MadgwickQuaternionFilter(double beta_ = 0.1)
         : beta(beta_), quaternion{1.0, 0.0, 0.0, 0.0}, lastUpdateMicros(0)
     {
     }
 
+    /**
+     * @brief Return to the identity orientation and forget the last time, so the next update only stores the time.
+     */
     void reset() {
         quaternion = {1.0, 0.0, 0.0, 0.0};
         lastUpdateMicros = 0;
     }
 
-    // Simple public entry point using the portable timer.
-    // The filter computes the elapsed interval automatically.
+    /**
+     * @brief Fuse one IMU sample, timed with the library clock.
+     * @param imu Accelerometer, gyroscope and magnetometer readings. The
+     *        accelerometer and magnetometer may use any unit, because the
+     *        filter only uses their directions. A magnetometer of (0, 0, 0) selects the 6-DoF update (accelerometer and gyroscope only).
+     * @param gyroDegrees True when the gyroscope reads degrees per second,
+     *        false for radians per second.
+     * @return False on the first call (which only stores the time) and for a
+     *         sample the filter cannot use, true when the orientation was updated.
+     */
     bool update(const Imu9Axis& imu, bool gyroDegrees = false) {
         const uint64_t currentMicros = utils::getCurrentTimeMicroseconds();
         return updateWithTimestamp(imu, currentMicros, gyroDegrees);
     }
 
-    // updateWithTimestamp allows the caller to provide a synthetic timestamp for testing
-    // but user code will typically call update() with real-time data which in turn calls this function.
+    /**
+     * @brief Same as `update()`, with an explicit time in microseconds, for
+     * tests and recorded data. A time of 0 is refused.
+     */
     bool updateWithTimestamp(const Imu9Axis& imu, uint64_t currentMicros, bool gyroDegrees = false) {
         if (currentMicros == 0) {
             return false;
@@ -114,10 +132,22 @@ private:
     }
 
 public:
+    /**
+     * @brief Current orientation as a unit quaternion (w, x, y, z).
+     *
+     * Nobody has yet checked on recorded data that this quaternion rotates
+     * device coordinates into the room frame that @ref Pointer expects. See
+     * the section on sensor fusion filters in docs/pointer.md before feeding
+     * it to `Pointer`.
+     */
     const Quaternion& getQuaternion() const {
         return quaternion;
     }
 
+    /**
+     * @brief Orientation as roll (about X), pitch (about Y) and yaw (about Z),
+     * in radians, from the current quaternion (Z-Y-X order).
+     */
     void getEulerRadians(double& roll, double& pitch, double& yaw) const {
         const double w = quaternion.w;
         const double x = quaternion.x;
@@ -129,6 +159,9 @@ public:
         yaw = std::atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z));
     }
 
+    /**
+     * @brief Same as `getEulerRadians()`, in degrees.
+     */
     void getEulerDegrees(double& roll, double& pitch, double& yaw) const {
         getEulerRadians(roll, pitch, yaw);
         roll *= RadToDeg;

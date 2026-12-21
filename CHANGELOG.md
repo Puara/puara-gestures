@@ -10,6 +10,15 @@
 
 - `Button`: `update()` takes a `double` and `threshold` is a `double`. A fractional threshold was truncated (0.5 became 0, so every input counted as pressed), a fractional input such as 0.7 was truncated to 0, and a negative input counted as pressed because it was compared as an unsigned number.
 
+### Documentation
+
+- Every public member of `Button`, `Shake`, `Spin3D`, the Madgwick, Mahony and Kalman filters, `Embedded_Magnetometer_Calibration`, `LeakyIntegrator`, `Tilt`, `Roll`, `BrushRubDetector` and `structs.h` has a comment. The filters state their units, their return values and that their frame is not yet checked against `Pointer`.
+- `MultiTouch` and the README say to call `reset()` before the first update of a new gesture. Called at that moment, `anchor()` keeps the previous geometry and `scale` stays at 1.
+- Fixed examples: the Madgwick example includes `puara/utils/madgwickQuaternion.h`, and the magnetometer calibration example reads the result from `myCalIMU.magn`.
+- `Spin3D` has an example.
+- The README lists every descriptor and utility, and has examples for `Tilt` and `Roll`, `BrushRubDetector` and `TouchArrayGestureDetector`.
+- The Doxygen site includes `docs/sweep.md` and shows the version of `library.properties`.
+
 ## 1.1.1
 
 This release fixes the direction of `Spin` with clang 19 and the build of the Doxygen documentation.
