@@ -9,6 +9,7 @@
 ### Fixed
 
 - `Button`: `update()` takes a `double` and `threshold` is a `double`. A fractional threshold was truncated (0.5 became 0, so every input counted as pressed), a fractional input such as 0.7 was truncated to 0, and a negative input counted as pressed because it was compared as an unsigned number.
+- `Button`: the release of a hold set the unsigned `count` to -1. When `countInterval` was longer than the hold, `count` read 4294967295 until the tap window closed, and a tap in that window was lost. The release now sets `count` to 0.
 
 ## 1.1.1
 
