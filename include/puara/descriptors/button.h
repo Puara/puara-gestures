@@ -161,9 +161,10 @@ public:
     }
     else if(hold)
     {
+      // The release of a hold does not count as a tap.
       hold = false;
       press = false;
-      count = -1;
+      count = 0;
     }
     else
     {
