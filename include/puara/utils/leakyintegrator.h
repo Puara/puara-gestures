@@ -58,6 +58,14 @@ public:
    */
   unsigned long long timer{};
 
+  /**
+   * @brief Construct an integrator with its initial state and settings.
+   * @param currentValue Initial output.
+   * @param oldValue Initial history combined with the first reading.
+   * @param leakValue Leak factor between 0 and 1 (see `leak`).
+   * @param freq Leak rate in Hz (see `frequency`). Use 0 to leak on every call.
+   * @param timerValue Time of the last leak step, in milliseconds.
+   */
   explicit LeakyIntegrator(
       double currentValue = 0, double oldValue = 0, double leakValue = 0.5,
       int freq = 100, unsigned long long timerValue = 0)
@@ -130,11 +138,22 @@ public:
     return this->integrate(reading, old_value, leakValue, frequency, timerValue);
   }
 
+  /**
+   * @brief Integrate with a given leak factor, using the member settings and timer.
+   * @param reading New value to add into the integrator.
+   * @param leakValue Leak factor between 0 and 1 for this call.
+   * @return The updated integrator output.
+   */
   double integrate(double reading, double leakValue)
   {
     return this->integrate(reading, old_value, leakValue, frequency, timer);
   }
 
+  /**
+   * @brief Integrate with the member settings (`leak`, `frequency`, `timer`).
+   * @param reading New value to add into the integrator.
+   * @return The updated integrator output.
+   */
   double integrate(double reading)
   {
     return this->integrate(reading, old_value, leak, frequency, timer);

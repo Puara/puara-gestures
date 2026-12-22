@@ -89,8 +89,6 @@ float arrayAverage(const T* array, int start, int end)
 }
 
 /**
-
- /**
  * @brief Computes the average of non-zero elements in an array.
  *
  * This is useful when zeros represent missing data or inactive sensor

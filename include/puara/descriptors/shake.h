@@ -46,9 +46,32 @@ namespace puara_gestures
 class Shake
 {
 public:
+  /**
+   * @brief Accumulates the motion energy. Its `current_value` is the output.
+   *
+   * It applies its leak at most 10 times per second (`frequency`), and the
+   * readings received between two leak steps add up without attenuation.
+   */
   utils::LeakyIntegrator integrator{0, 0, 0.6, 10, 0};
+  /**
+   * @brief Share of the energy kept at each leak step while the motion is
+   * above `threshold` (0 to 1, default 0.6). Higher values let the energy
+   * build up further.
+   */
   double fast_leak = 0.6;
+  /**
+   * @brief Share of the energy kept at each leak step once the motion is at or
+   * below `threshold` (0 to 1, default 0.3). Lower values make the energy fall
+   * faster when the shaking stops.
+   */
   double slow_leak = 0.3;
+  /**
+   * @brief Absolute reading above which the motion adds energy (default 0.1,
+   * in the unit of the input).
+   *
+   * Each reading above it adds a tenth of its absolute value. Below it the
+   * energy decays, and it drops to 0 once it falls under `threshold / 10`.
+   */
   double threshold = 0.1;
 
   /**
@@ -216,7 +239,9 @@ public:
   {
   }
 
+  /** @brief Shake detector of the X axis. */
   Shake x;
+  /** @brief Shake detector of the Y axis. */
   Shake y;
 
   /**
@@ -320,6 +345,7 @@ public:
 class Shake3D
 {
 public:
+  /** @brief Shake detectors of the X, Y and Z axes. */
   Shake x, y, z;
 
   Shake3D() = default;

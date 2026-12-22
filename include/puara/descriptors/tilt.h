@@ -50,6 +50,10 @@ namespace puara_gestures
 class Tilt : public utils::Smooth
 {
 public:
+  /**
+   * @brief IMU_Sensor_Fusion filter that `tilt()` feeds. Its `quaternion` and
+   * `euler` members hold the whole orientation after each call.
+   */
   IMU_Orientation orientation;
 
   using utils::Smooth::Smooth;

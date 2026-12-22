@@ -44,6 +44,10 @@ struct Coord3D
   double x = 0.0, y = 0.0, z = 0.0;
 };
 
+/**
+ * @brief Roll, tilt and magnitude computed from an accelerometer only, as
+ * returned by `Tilt_Roll::current_value()` (see @ref Tilt_Roll for their units).
+ */
 struct Simple_Orientation
 {
   double roll = 0.0, tilt = 0.0, magnitude = 0.0;
@@ -65,12 +69,26 @@ struct Simple_Orientation
  */
 struct Spherical
 {
+  /**
+   * @brief Horizontal angle in radians. The conversion functions of
+   * utils.h measure it from the X axis towards the Y axis.
+   */
   double azimuth = 0.0;
+  /** @brief Alias of `azimuth`. */
   double& yaw = azimuth;
+  /**
+   * @brief Vertical angle in radians. `cartesian_to_spheric()` measures it
+   * from the Z axis, and `phased_cartesian_to_spheric()` from the horizontal
+   * plane.
+   */
   double elevation = 0.0;
+  /** @brief Alias of `elevation`. */
   double& pitch = elevation;
+  /** @brief Distance from the origin. */
   double distance = 0.0;
+  /** @brief Alias of `distance`. */
   double& r = distance;
+  /** @brief Rotation about the pointing direction, in radians. The conversion functions leave it at 0. */
   double roll = 0.0;
 
   Spherical() noexcept = default;
@@ -131,6 +149,9 @@ struct DiscreteArray
   DiscreteArray(int n) : arr(std::vector<int>(n)) {}
 };
 
+/**
+ * @brief Smallest and largest value of a set of readings.
+ */
 template <typename T>
 struct MinMax
 {

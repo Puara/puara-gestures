@@ -43,9 +43,16 @@ namespace puara_gestures
 class Roll
 {
 public:
+  /**
+   * @brief IMU_Sensor_Fusion filter that `roll()` feeds. Its `quaternion` and
+   * `euler` members hold the whole orientation after each call.
+   */
   IMU_Orientation orientation;
+  /** @brief Removes the jumps of the roll angle, used by `unwrap()` (range [-PI, PI] by default). */
   utils::Unwrap unwrapper;
+  /** @brief Moving average used by `smooth()` (50 samples by default). */
   utils::Smooth smoother;
+  /** @brief Wraps a value into a range, used by `wrap()` ([0, 2*PI] by default). */
   utils::Wrap wrapper;
 
   /**

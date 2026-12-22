@@ -187,12 +187,6 @@ public:
    * @param reading Value to normalize.
    * @return Wrapped value in [min, max).
    */
-  /**
-   * @brief Wrap a value into the interval [min, max).
-   *
-   * @param reading Value to normalize.
-   * @return Wrapped value in [min, max).
-   */
   double wrap(double reading) const
   {
     double range = max - min;
