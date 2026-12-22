@@ -29,9 +29,13 @@ jobs:
         run: |
           mkdir -p docs/doxygen/html
 
+      # The version in library.properties replaces PROJECT_NUMBER, so the site
+      # and the PDF name the release they document. Doxygen keeps the last
+      # value assigned to a tag.
       - name: Generate documentation
         run: |
-          doxygen Doxyfile
+          VERSION=$(sed -n 's/^version=//p' library.properties)
+          { cat Doxyfile; echo "PROJECT_NUMBER = \"${VERSION}\""; } | doxygen -
 
       # A failed PDF build leaves the HTML documentation to deploy without
       # the PDF. The job log still shows the failed step.

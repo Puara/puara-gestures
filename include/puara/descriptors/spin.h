@@ -237,11 +237,34 @@ private:
  * overall rotation speed (the magnitude of the angular-velocity vector),
  * handy when you care how fast something is turning regardless of axis.
  *
+ * Example usage with tied data:
+ * @code
+ * #include <puara/descriptors/spin.h>
+ *
+ * puara_gestures::Coord3D gyro; // degrees/second about X, Y and Z
+ * puara_gestures::Spin3D spin(&gyro);
+ *
+ * void setup() {
+ *   spin.set_deadzone(2.0); // ignore rates of 2 deg/s or less
+ * }
+ *
+ * void loop() {
+ *   gyro = readGyro();
+ *   spin.update();                    // integrates each axis with the clock
+ *   double speed = spin.magnitude();  // how fast, whatever the axis
+ *   long twists = spin.z.turns;       // full turns about Z
+ * }
+ * @endcode
+ *
+ * Without tied data, call `spin.update(reading)` with a `Coord3D`, or
+ * `spin.update(rx, ry, rz, dt)` with an explicit time step in seconds.
+ *
  * @ingroup puara_gestures_descriptors
  */
 class Spin3D
 {
 public:
+  /** @brief Spin of each axis, with its own settings and outputs. */
   Spin x{}, y{}, z{};
 
   Spin3D() = default;
