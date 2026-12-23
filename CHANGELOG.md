@@ -5,6 +5,8 @@
 ### Added
 
 - `Sweep`: one trigger when a continuous signal moves by more than `threshold` within `windowMs` milliseconds, with its direction, its size, a low-pass filter (`smoothMs`), a minimum interval and a choice of direction (`watch`). It suits gestures read from a position, such as an arm that drops. `docs/sweep.md` compares it with `Jab`.
+- `Combo`: one trigger when a sequence of inputs is completed in time (#160). Commands use the numpad notation of fighting games extended with named symbols (`236A`, `[4]6A`, `A&B`, `jabX+ > doubletap`), so any descriptor can feed it. It reports the command, its speed, and the progress of the command being played. `docs/combo.md` describes the notation and the timing rules.
+- `utils::Numpad`: turns a stick or four direction buttons into numpad directions, with a dead zone, hysteresis, and a mirror option.
 
 ### Fixed
 

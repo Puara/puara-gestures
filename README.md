@@ -16,6 +16,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 - `MultiTouch`: pinch and spread (scale), twist (rotation) and pan from two touch positions.
 - `Ribbon`: 1D touch-strip gestures (position, slide velocity and direction, and taps).
 - `Button`: tap, double tap, triple tap, hold and press tracking from a button or any level that crosses a threshold.
+- `Combo`: one trigger when a sequence of inputs is completed in time, such as a fighting-game motion (`236A`) or a jab followed by a double tap, with its speed and its progress.
 - `Rhythm`: tempo, frequency, figure and subdivision, and beat and bar tracking from discrete inputs over time.
 - `Envelope`: amplitude and energy follower with separate attack and release for any 1D signal.
 - `Impact`: percussive strike detection with intensity from a magnitude signal.
@@ -42,6 +43,7 @@ Instead of reading raw acceleration or touch values, you can get:
 - pinch, twist and pan from two-finger touch positions
 - ribbon/strip gestures: position, glissando speed and taps
 - button interactions like taps and holds
+- sequences of gestures (motion inputs, charges, a jab then a double tap) as one event each, with a speed for the velocity
 - rhythmic features like tempo, subdivision and beat position from repeated inputs
 - a smooth loudness-style envelope from any energy or motion signal
 - percussive strikes with a velocity-like intensity, one trigger per hit
@@ -222,6 +224,29 @@ if (button.hold) {
     // hold detected
 }
 ```
+
+### Combo (a sequence of inputs)
+
+```cpp
+puara_gestures::Combo combo;
+puara_gestures::utils::Numpad stick;
+
+// at setup:
+int A = combo.symbol("A");
+combo.add("hadouken", "236A");   // down, down-right, right, then A
+combo.add("sonicboom", "[4]6A"); // hold left, then right and A
+
+// in your loop:
+stick.update(readStickX(), readStickY());
+if (stick.changed) combo.direction(stick.value);
+if (readDigitalInput()) combo.press(A); else combo.release(A);
+
+combo.update();
+// every call also accepts timestamps from your own clock, as in combo.update(timeMs)
+if (combo.trigger) playNote(combo.index, combo.speed);
+```
+
+The steps can also be gestures reported by other descriptors, such as a jab followed by a double tap. The [Combo guide](docs/combo.md) shows how, and describes the notation, the timing rules, and their limits.
 
 ### Rhythm from repeated inputs
 
@@ -409,6 +434,7 @@ The `include/puara/utils` folder contains small helpers for sensor and data proc
 - `schmitttrigger.h`: two-threshold hysteresis gate for on and off states without chatter
 - `wrap.h`: angle wrapping and unwrapping
 - `discretizer.h`: detect value changes
+- `numpad.h`: direction of a stick or a D-pad as a digit of the numeric keypad, with a dead zone and hysteresis
 - `circularbuffer.h`: fixed-size history storage
 - `blobDetector.h`: contiguous touched regions (blobs) in a 1D touch array, with their start, size and centre
 - `chrono.h`: the monotonic clock the descriptors use (milliseconds and microseconds)
@@ -420,6 +446,7 @@ The `include/puara/utils` folder contains small helpers for sensor and data proc
 
 - API reference (Doxygen, built from `main`): https://puara.github.io/puara-gestures/
 - [Sweep and Jab: choosing between them](docs/sweep.md): what each detector reads, the same gestures seen by both, and the settings of `Sweep`.
+- [Combo: recognizing sequences of inputs](docs/combo.md): notation, symbols, timing, priority, and outputs of `Combo`, and the settings of `Numpad`.
 - [Pointing at a dome or a screen](docs/pointer.md): conventions, calibration and projection for `Pointer`, `PointerSphere` and `PointerPlane`.
 
 ## Build

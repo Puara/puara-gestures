@@ -39,6 +39,7 @@ add_executable(test_descriptors
  descriptors/touch_array.cpp
  descriptors/brush_rub.cpp
  descriptors/button.cpp
+ descriptors/combo.cpp
  descriptors/rhythm.cpp
  descriptors/envelope.cpp
  descriptors/impact.cpp
