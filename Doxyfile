@@ -3,7 +3,7 @@
 PROJECT_NAME           = "puara-gestures"
 PROJECT_BRIEF          = "Gesture and sensor feature extraction library for embedded systems."
 # The documentation workflow sets PROJECT_NUMBER from library.properties.
-PROJECT_NUMBER         = "1.1.1"
+PROJECT_NUMBER         = "1.2.0"
 OUTPUT_DIRECTORY       = docs/doxygen
 CREATE_SUBDIRS         = YES
 OPTIMIZE_OUTPUT_FOR_C  = NO

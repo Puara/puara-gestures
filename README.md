@@ -486,14 +486,14 @@ Add this repo to `lib_deps`:
 
 ```ini
 lib_deps =
-  https://github.com/Puara/puara-gestures.git#v1.1.1
+  https://github.com/Puara/puara-gestures.git#v1.2.0
 ```
 
 For IMU sensor fusion support also add:
 
 ```ini
 lib_deps =
-  https://github.com/Puara/puara-gestures.git#v1.1.1
+  https://github.com/Puara/puara-gestures.git#v1.2.0
   https://github.com/malloch/IMU_Sensor_Fusion.git
 ```
 
