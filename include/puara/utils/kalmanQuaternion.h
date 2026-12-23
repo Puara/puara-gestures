@@ -13,6 +13,8 @@
 #include <puara/structs.h>
 #include <puara/utils/chrono.h>
 
+namespace puara_gestures {
+
 /**
  * @class KalmanQuaternionFilter
  * @brief Simplified Kalman-style quaternion filter for 9-DoF IMU orientation.
@@ -46,20 +48,33 @@
  *   }
  * @endcode
  */
-
-namespace puara_gestures {
-
 struct KalmanQuaternionFilter {
-    // Simplified Kalman-style quaternion fusion.
-    // This implementation uses gyro prediction and an adaptive blend
-    // toward an accel/magnetometer-based orientation estimate.
-    // A true quaternion EKF is much larger; this keeps the interface
-    // compact and similar to the other AHRS filters.
+    /**
+     * @brief Uncertainty of the gyroscope prediction (default 0.001).
+     *
+     * At each update the filter moves from its prediction towards the
+     * accelerometer and magnetometer estimate by the fraction
+     * `processNoise / (processNoise + measurementNoise)`, so the correction
+     * per second grows with the update rate.
+     */
     double processNoise{};
+    /**
+     * @brief Uncertainty of the accelerometer and magnetometer estimate
+     * (default 0.01). Higher values trust the gyroscope more.
+     */
     double measurementNoise{};
+    /** @brief Current orientation (see `getQuaternion()`). */
     Quaternion quaternion{};
+    /** @brief Time of the last update, in microseconds (0 before the first one). */
     uint64_t lastUpdateMicros{};
 
+    /**
+     * @brief Construct a filter at the identity orientation.
+     *
+     * Negative values become 0, and a sum of 0 sets `measurementNoise` to 1e-6.
+     * @param processNoise_ See `processNoise`.
+     * @param measurementNoise_ See `measurementNoise`.
+     */
     explicit KalmanQuaternionFilter(double processNoise_ = 0.001, double measurementNoise_ = 0.01)
         : processNoise(processNoise_)
         , measurementNoise(measurementNoise_)
@@ -77,19 +92,44 @@ struct KalmanQuaternionFilter {
         }
     }
 
+    /**
+     * @brief Return to the identity orientation and forget the last time, so the next update only stores the time.
+     */
     void reset() {
         quaternion = {1.0, 0.0, 0.0, 0.0};
         lastUpdateMicros = 0;
     }
 
+    /**
+     * @brief Fuse one IMU sample, timed with the library clock.
+     * @param imu Accelerometer, gyroscope and magnetometer readings. The
+     *        accelerometer and magnetometer may use any unit, because the
+     *        filter only uses their directions. When they cannot give an orientation (an all-zero vector, for example), the filter integrates the gyroscope only.
+     * @param gyroDegrees True when the gyroscope reads degrees per second,
+     *        false for radians per second.
+     * @return False on the first call (which only stores the time) and for a
+     *         sample the filter cannot use, true when the orientation was updated.
+     */
     bool update(const Imu9Axis& imu, bool gyroDegrees = false) {
         return updateWithTimestamp(imu, utils::getCurrentTimeMicroseconds(), gyroDegrees);
     }
 
+    /**
+     * @brief Current orientation as a unit quaternion (w, x, y, z).
+     *
+     * Nobody has yet checked on recorded data that this quaternion rotates
+     * device coordinates into the room frame that @ref Pointer expects. See
+     * the section on sensor fusion filters in docs/pointer.md before feeding
+     * it to `Pointer`.
+     */
     const Quaternion& getQuaternion() const {
         return quaternion;
     }
 
+    /**
+     * @brief Orientation as roll (about X), pitch (about Y) and yaw (about Z),
+     * in radians, from the current quaternion (Z-Y-X order).
+     */
     void getEulerRadians(double& roll, double& pitch, double& yaw) const {
         const double w = quaternion.w;
         const double x = quaternion.x;
@@ -101,14 +141,19 @@ struct KalmanQuaternionFilter {
         yaw = std::atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z));
     }
 
+    /**
+     * @brief Same as `getEulerRadians()`, in degrees.
+     */
     void getEulerDegrees(double& roll, double& pitch, double& yaw) const {
         getEulerRadians(roll, pitch, yaw);
         roll *= RadToDeg;
         pitch *= RadToDeg;
         yaw *= RadToDeg;
     }
-  // updateWithTimestamp is exposed for testing with synthetic timestamps, but
-  // typical usage is to call update() with real-time data.
+    /**
+     * @brief Same as `update()`, with an explicit time in microseconds, for
+     * tests and recorded data. A time of 0 is refused.
+     */
     bool updateWithTimestamp(const Imu9Axis& imu, uint64_t currentMicros, bool gyroDegrees) {
         if (currentMicros == 0) {
             return false;

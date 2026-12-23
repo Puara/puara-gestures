@@ -39,6 +39,7 @@ add_executable(test_descriptors
  descriptors/touch_array.cpp
  descriptors/brush_rub.cpp
  descriptors/button.cpp
+ descriptors/combo.cpp
  descriptors/rhythm.cpp
  descriptors/envelope.cpp
  descriptors/impact.cpp
@@ -51,6 +52,7 @@ add_executable(test_descriptors
  descriptors/stillness.cpp
  descriptors/freefall.cpp
  descriptors/ribbon.cpp
+ descriptors/sweep.cpp
  descriptors/pointer.cpp
  ../3rdparty/IMU_Sensor_Fusion/imu_orientation.cpp
 )

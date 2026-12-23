@@ -42,23 +42,47 @@ namespace puara_gestures::utils
  *       puara_gestures::Imu9Axis imu;
  *       imu.magn = samples[0];
  *       calibrator.applyMagnetometerCalibration(imu);
- *       // imu.magn now contains calibrated magnetometer values
+ *       // calibrator.myCalIMU.magn now holds the calibrated reading
  *   }
  * @endcode
+ *
+ * Collect the samples while turning the device through as many orientations
+ * as possible, so each axis reaches its minimum and its maximum.
  */
 class Embedded_Magnetometer_Calibration
 {
 public:
+  /** @brief Default number of samples the calibration uses. */
   static constexpr size_t MaxSamples = 512;
 
+  /**
+   * @brief Output of `applyMagnetometerCalibration()`. Only its `magn` member
+   * is written.
+   */
   Imu9Axis myCalIMU;
+  /**
+   * @brief Storage, reserved for `maxSamples` readings, where the caller can
+   * collect raw magnetometer samples. The class does not fill it.
+   */
   std::vector<Coord3D> rawMagData;
+  /**
+   * @brief Soft-iron correction (a 3x3 matrix applied after the bias is
+   * removed). The identity until a calibration succeeds.
+   */
   Eigen::MatrixXd softIronMatrix;
+  /** @brief Hard-iron bias (the centre of the readings), removed first. Zero until a calibration succeeds. */
   Eigen::VectorXd hardIronBias;
+  /**
+   * @brief When true, `applyMagnetometerCalibration()` scales each reading to
+   * the length `calibrationRadius`. A successful calibration sets it to true.
+   */
   bool enforceRadialEqualization = false;
+  /** @brief Length of the calibrated readings (default 1). */
   double calibrationRadius = 1.0;
+  /** @brief Largest number of samples `generateMagnetometerMatrices()` reads. */
   size_t maxSamples = MaxSamples;
 
+  /** @brief Construct a calibrator that uses up to `MaxSamples` samples. */
   Embedded_Magnetometer_Calibration()
       : rawMagData()
       , softIronMatrix(3, 3)
@@ -72,6 +96,10 @@ public:
     hardIronBias.setZero();
   }
 
+  /**
+   * @brief Construct a calibrator that uses up to `sampleCount` samples.
+   * @param sampleCount Largest number of samples to read (at least 1).
+   */
   explicit Embedded_Magnetometer_Calibration(size_t sampleCount)
       : rawMagData()
       , softIronMatrix(3, 3)
@@ -85,6 +113,11 @@ public:
     hardIronBias.setZero();
   }
 
+  /**
+   * @brief Calibrate the magnetometer reading of a sample into `myCalIMU.magn`.
+   * @param myRawIMU Sample whose `magn` member holds the raw reading. It is
+   *        not modified.
+   */
   void applyMagnetometerCalibration(const Imu9Axis& myRawIMU)
   {
     myCalIMU.magn.x = softIronMatrix(0, 0) * (myRawIMU.magn.x - hardIronBias(0))
@@ -120,6 +153,17 @@ public:
     }
   }
 
+  /**
+   * @brief Compute the hard-iron bias and the soft-iron scaling from raw samples.
+   *
+   * The bias is the centre between the minimum and the maximum of each axis,
+   * and the scaling gives the three axes the same range, then the length
+   * `calibrationRadius` on average.
+   * @param samples Raw magnetometer readings.
+   * @param count Number of readings. Only the first `maxSamples` are used.
+   * @return 1 on success, 0 when there are no samples or they have no spread
+   *         (the previous calibration then stays).
+   */
   int generateMagnetometerMatrices(const Coord3D* samples, size_t count)
   {
     if(samples == nullptr || count == 0)

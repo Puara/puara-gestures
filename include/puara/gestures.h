@@ -11,6 +11,7 @@
 #include <IMU_Sensor_Fusion/imu_orientation.h>
 #include <puara/descriptors/breath.h>
 #include <puara/descriptors/button.h>
+#include <puara/descriptors/combo.h>
 #include <puara/descriptors/envelope.h>
 #include <puara/descriptors/impact.h>
 #include <puara/descriptors/heading.h>
@@ -27,6 +28,7 @@
 #include <puara/descriptors/simple_tilt_roll.h>
 #include <puara/descriptors/spin.h>
 #include <puara/descriptors/stillness.h>
+#include <puara/descriptors/sweep.h>
 #include <puara/descriptors/tilt.h>
 #include <puara/descriptors/touchArrayGestureDetector.h>
 #include <puara/utils.h>

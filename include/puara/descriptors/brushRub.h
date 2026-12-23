@@ -265,7 +265,9 @@ private:
 class BrushRubDetector
 {
 public:
+  /** @brief Brush feature, signed with the direction of the movement. */
   Brush brush;
+  /** @brief Rub feature, which grows with movement in either direction. */
   Rub rub;
 
   /**

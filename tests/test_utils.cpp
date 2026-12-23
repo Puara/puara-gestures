@@ -1199,3 +1199,104 @@ TEST_CASE("Smooth with a size of 0 keeps nothing and returns 0", "[utils]")
     CHECK(smoother.smooth(5.0) == 0.0);
     CHECK(smoother.list.empty());
 }
+
+// numpad.h
+
+TEST_CASE("Numpad returns the eight directions and neutral", "[utils][numpad]")
+{
+    const double d = 0.7071;
+    const struct { double x, up; int expected; } positions[] = {
+        {0, 0, 5}, {1, 0, 6}, {d, d, 9}, {0, 1, 8}, {-d, d, 7},
+        {-1, 0, 4}, {-d, -d, 1}, {0, -1, 2}, {d, -d, 3}, {0.4, 0.2, 5}};
+
+    for(const auto& p : positions)
+    {
+        INFO(p.x << " " << p.up);
+        // Negative Y is up by default.
+        REQUIRE(Numpad().update(p.x, -p.up) == p.expected);
+
+        Numpad upright;
+        upright.invertY = false;
+        REQUIRE(upright.update(p.x, p.up) == p.expected);
+
+        Numpad mirrored;
+        mirrored.mirror = true;
+        REQUIRE(mirrored.update(-p.x, -p.up) == p.expected);
+    }
+}
+
+TEST_CASE("Numpad reads four buttons", "[utils][numpad]")
+{
+    Numpad pad;
+    REQUIRE(pad.update(false, false, false, false) == 5);
+    REQUIRE(pad.update(true, false, false, false) == 8);
+    REQUIRE(pad.update(true, false, false, true) == 9);
+    REQUIRE(pad.update(false, false, false, true) == 6);
+    REQUIRE(pad.update(false, true, false, true) == 3);
+    REQUIRE(pad.update(false, true, false, false) == 2);
+    REQUIRE(pad.update(false, true, true, false) == 1);
+    REQUIRE(pad.update(false, false, true, false) == 4);
+    REQUIRE(pad.update(true, false, true, false) == 7);
+    // Opposite buttons cancel each other.
+    REQUIRE(pad.update(true, true, true, true) == 5);
+    REQUIRE(pad.update(true, true, false, true) == 6);
+
+    pad.mirror = true;
+    REQUIRE(pad.update(true, false, true, false) == 9);
+    REQUIRE(pad.update(false, true, false, false) == 2);
+    pad.invertY = false;
+    REQUIRE(pad.update(false, true, false, false) == 2);
+}
+
+TEST_CASE("Numpad holds its direction inside the hysteresis margin", "[utils][numpad]")
+{
+    const auto at = [](Numpad& pad, double degrees) {
+        const double angle = degrees * M_PI / 180.0;
+        return pad.update(std::cos(angle), -std::sin(angle));
+    };
+
+    // The edge between 6 and 9 is at 22.5 degrees, and the margin is 10.
+    Numpad pad;
+    REQUIRE(at(pad, 0) == 6);
+    REQUIRE(at(pad, 32) == 6);
+    REQUIRE(at(pad, 33) == 9);
+    REQUIRE(at(pad, 13) == 9);
+    REQUIRE(at(pad, 12) == 6);
+    // The margin also works across 180 degrees.
+    REQUIRE(at(pad, 180) == 4);
+    REQUIRE(at(pad, -149) == 4);
+    REQUIRE(at(pad, -147) == 1);
+
+    // No margin when the stick comes from neutral.
+    REQUIRE(pad.update(0.0, 0.0) == 5);
+    REQUIRE(at(pad, 23) == 9);
+
+    Numpad plain;
+    plain.hysteresisDeg = 0.0;
+    REQUIRE(at(plain, 0) == 6);
+    REQUIRE(at(plain, 23) == 9);
+    REQUIRE(at(plain, 22) == 6);
+}
+
+TEST_CASE("Numpad reports changes, and handles its limits", "[utils][numpad]")
+{
+    Numpad pad;
+    pad.update(0.0, 0.0);
+    REQUIRE(pad.changed);
+    pad.update(0.1, 0.0);
+    REQUIRE_FALSE(pad.changed);
+    pad.update(1.0, 0.0);
+    REQUIRE(pad.changed);
+    REQUIRE(pad.value == 6);
+    pad.update(1.0, 0.0);
+    REQUIRE_FALSE(pad.changed);
+
+    pad.reset();
+    REQUIRE(pad.value == 5);
+    REQUIRE_FALSE(pad.changed);
+
+    REQUIRE(pad.update(std::nan(""), 1.0) == 5);
+    pad.deadzone = 0.0;
+    REQUIRE(pad.update(0.0, 0.0) == 5);
+    REQUIRE(pad.update(0.01, 0.0) == 6);
+}

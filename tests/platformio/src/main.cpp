@@ -373,6 +373,62 @@ static void testJabDescriptor() {
   logResult(ok, name);
 }
 
+static void testSweepDescriptor() {
+  const char* name = "Sweep descriptor embedded sample";
+
+  puara_gestures::Sweep sweep;
+  sweep.threshold = 50.0;
+  sweep.windowMs = 500;
+
+  bool ok = true;
+  ok &= almostEqual(sweep.update(80.0, 0), 0.0);
+  ok &= almostEqual(sweep.update(50.0, 100), 0.0);
+  ok &= almostEqual(sweep.update(20.0, 200), -60.0);
+  ok &= sweep.trigger && sweep.direction == -1 && sweep.count == 1;
+  ok &= almostEqual(sweep.update(80.0, 300), 60.0);
+  ok &= sweep.trigger && sweep.direction == 1 && sweep.count == 2;
+
+  puara_gestures::Sweep filtered;
+  filtered.threshold = 50.0;
+  filtered.smoothMs = 100;
+  filtered.update(0.0, 0);
+  filtered.update(10.0, 100);
+  ok &= almostEqual(filtered.smoothed, 10.0 * (1.0 - std::exp(-1.0)));
+
+  logResult(ok, name);
+}
+
+static void testComboDescriptor() {
+  const char* name = "Combo descriptor embedded sample";
+
+  puara_gestures::Combo combo;
+  const int action = combo.symbol("A");
+  bool ok = true;
+  ok &= combo.add("hadouken", "236A") == 0;
+  ok &= combo.add("sonicboom", "[4]6A") == 1;
+  ok &= combo.add("wrong", "236B") == puara_gestures::Combo::UnknownSymbol;
+
+  combo.direction(2, 0);
+  combo.direction(3, 50);
+  combo.direction(6, 100);
+  ok &= !combo.update(100) && almostEqual(combo.progress, 0.75);
+  combo.press(action, 150);
+  ok &= combo.update(150) && combo.index == 0 && almostEqual(combo.speed, 0.75);
+  combo.release(action, 200);
+  ok &= !combo.update(200);
+
+  combo.direction(4, 1000);
+  combo.direction(6, 1900);
+  combo.press(action, 1950);
+  ok &= combo.update(1950) && combo.index == 1 && combo.durationMs == 50;
+
+  puara_gestures::utils::Numpad stick;
+  ok &= stick.update(0.0, 1.0) == 2 && stick.changed;
+  ok &= stick.update(1.0, 1.0) == 3;
+
+  logResult(ok, name);
+}
+
 static void testShakeDescriptor() {
   const char* name = "Shake descriptor embedded sample";
 
@@ -603,6 +659,8 @@ static void runEmbeddedTests() {
   testTouchDescriptor();
   testButtonDescriptor();
   testJabDescriptor();
+  testSweepDescriptor();
+  testComboDescriptor();
   testShakeDescriptor();
   testIMUFilters();
   testEmbeddedMagnetometerCalibration();

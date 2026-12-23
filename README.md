@@ -6,25 +6,28 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 ## What this library gives you
 
 - `Jab`, `Jab2D`, `Jab3D`: one trigger per jab with its direction and strength, on 1, 2 or 3 axes (the behaviour changed after v0.2.0, and after version 1.0.0 of the Arduino library, see [CHANGELOG.md](CHANGELOG.md)).
-- `Shake`, `Shake2D`, `Shake3D` — smooth motion energy tracking for vibration and shaking.
-- `Tilt` and `Roll` — orientation signals from 9DoF IMU data.
-- `Spin`, `Spin3D` — rotation speed, accumulated angle and turn counting from gyroscope data.
-- `Heading` — tilt-compensated compass heading (yaw) from accelerometer + magnetometer.
-- `Tilt_Roll` — fast roll/tilt computation using accelerometer data only.
-- `TouchArrayGestureDetector` — brush/rub and swipe-style touch features for sensor arrays.
-- `MultiTouch` — pinch/spread (scale), twist (rotation) and pan from two touch positions.
-- `Ribbon` — 1D touch-strip gestures: position, slide velocity/direction, and taps.
-- `Button` — tap, double-tap, hold and press tracking from digital button input.
-- `Rhythm` — tempo, frequency, figure/subdivision and beat/bar tracking from discrete inputs over time.
-- `Envelope` — amplitude/energy follower with separate attack and release for any 1D signal.
-- `Impact` — percussive strike detection with intensity from a magnitude signal.
-- `Breath` — wind-controller features (envelope, blowing gate, tonguing, blow/draw) from a pressure sensor.
-- `Derivative` — velocity, acceleration and jerk from a continuous position signal.
-- `Segmenter` — split an activity signal into movement phrases (onset/offset + duration).
-- `Stillness` — detect held-still moments and how long they last, from an activity signal.
-- `Freefall` — detect free-fall (near-weightless) moments and their duration from acceleration.
+- `Shake`, `Shake2D`, `Shake3D`: smooth motion energy tracking for vibration and shaking.
+- `Tilt` and `Roll`: orientation signals from 9DoF IMU data.
+- `Spin`, `Spin3D`: rotation speed, accumulated angle and turn counting from gyroscope data.
+- `Heading`: tilt-compensated compass heading (yaw) from accelerometer and magnetometer.
+- `Tilt_Roll`: fast roll and tilt computation using accelerometer data only.
+- `BrushRubDetector` (with `Brush` and `Rub`): brushing (a signed stroke) and rubbing (back-and-forth movement) along a touch strip or any position signal.
+- `TouchArrayGestureDetector`: brush, rub and region averages for a 1D array of touch sensors.
+- `MultiTouch`: pinch and spread (scale), twist (rotation) and pan from two touch positions.
+- `Ribbon`: 1D touch-strip gestures (position, slide velocity and direction, and taps).
+- `Button`: tap, double tap, triple tap, hold and press tracking from a button or any level that crosses a threshold.
+- `Combo`: one trigger when a sequence of inputs is completed in time, such as a fighting-game motion (`236A`) or a jab followed by a double tap, with its speed and its progress.
+- `Rhythm`: tempo, frequency, figure and subdivision, and beat and bar tracking from discrete inputs over time.
+- `Envelope`: amplitude and energy follower with separate attack and release for any 1D signal.
+- `Impact`: percussive strike detection with intensity from a magnitude signal.
+- `Breath`: wind-controller features (envelope, blowing gate, tonguing, blow and draw) from a pressure sensor.
+- `Derivative`: velocity, acceleration and jerk from a continuous position signal.
+- `Segmenter`: split an activity signal into movement phrases (onset, offset and duration).
+- `Stillness`: detect held-still moments and how long they last, from an activity signal.
+- `Sweep`: one trigger when a position (an arm elevation, a slider, a distance) moves far enough within a given time, with its direction and size.
+- `Freefall`: detect free-fall (near-weightless) moments and their duration from acceleration.
 - `Pointer`, `PointerSphere` and `PointerPlane`: where a handheld device points (from a quaternion or the W3C angles of a phone browser), calibrated in use, and where that lands on a dome or a screen.
-- `utils/` — reusable helpers for smoothing, thresholds, mapping, timing, and sensor support.
+- `utils/`: reusable helpers for smoothing, thresholds, mapping, timing, orientation filters and sensor calibration (see [Utilities](#utilities)).
 
 ## Why it is useful
 
@@ -40,12 +43,14 @@ Instead of reading raw acceleration or touch values, you can get:
 - pinch, twist and pan from two-finger touch positions
 - ribbon/strip gestures: position, glissando speed and taps
 - button interactions like taps and holds
+- sequences of gestures (motion inputs, charges, a jab then a double tap) as one event each, with a speed for the velocity
 - rhythmic features like tempo, subdivision and beat position from repeated inputs
 - a smooth loudness-style envelope from any energy or motion signal
 - percussive strikes with a velocity-like intensity, one trigger per hit
 - breath control: loudness envelope, note on/off, tonguing and blow/draw
 - velocity, acceleration and jerk from any position-like sensor
 - phrase boundaries (gesture start/end and duration) from an activity signal
+- arms that drop or rise, and faders thrown to one end, as events with a direction and a size
 - held-still detection with a settle time, to freeze or snapshot on stillness
 - free-fall detection for throw-, catch- or drop-activated gestures
 - a pointing direction that stays on target without a magnetometer, and the cursor position on a dome or a screen
@@ -132,13 +137,55 @@ double roll = simple.current_roll_value();
 double tilt = simple.current_tilt_value();
 ```
 
+### Tilt and Roll from a 9-DoF IMU
+
+```cpp
+puara_gestures::Tilt tilt;
+puara_gestures::Roll roll;
+
+puara_gestures::Coord3D accel = readAccel();
+puara_gestures::Coord3D gyro = readGyro(); // degrees/second
+puara_gestures::Coord3D mag = readMag();
+double period = 0.01;                      // seconds since the last sample
+
+double t = tilt.smooth(tilt.tilt(accel, gyro, mag, period)); // radians
+double r = roll.smooth(roll.unwrap(roll.roll(accel, gyro, mag, period)));
+```
+
+Each class runs its own fusion filter (from the IMU_Sensor_Fusion submodule).
+
+### Brush and rub along a touch strip
+
+```cpp
+puara_gestures::BrushRubDetector detector;
+
+detector.update(stripPosition()); // e.g. 0..1 along the strip
+double brush = detector.brush.value; // signed, follows the stroke
+double rub = detector.rub.value;     // grows with back-and-forth movement
+```
+
+### Touch array
+
+```cpp
+// 16 touch stripes, up to 4 blobs, 4 stripes in each edge region
+puara_gestures::TouchArrayGestureDetector<4, 4> detector;
+int touch[16] = {0}; // 1 where a stripe is touched
+
+readTouchStripes(touch);
+detector.update(touch, 16);
+float coverage = detector.totalTouchAverage; // 0..1
+float brush = detector.totalBrush;
+float rub = detector.totalRub;
+```
+
 ### Multi-touch pinch / twist
 
 ```cpp
 puara_gestures::Coord2D finger1{}, finger2{};
 puara_gestures::MultiTouch touch(&finger1, &finger2);
 
-// touch.anchor(); // call when a new two-finger gesture starts
+// when the second finger lands, call touch.reset() before the first update,
+// so that update takes the new geometry as the reference
 finger1 = readTouch(0);
 finger2 = readTouch(1);
 touch.update();
@@ -177,6 +224,29 @@ if (button.hold) {
     // hold detected
 }
 ```
+
+### Combo (a sequence of inputs)
+
+```cpp
+puara_gestures::Combo combo;
+puara_gestures::utils::Numpad stick;
+
+// at setup:
+int A = combo.symbol("A");
+combo.add("hadouken", "236A");   // down, down-right, right, then A
+combo.add("sonicboom", "[4]6A"); // hold left, then right and A
+
+// in your loop:
+stick.update(readStickX(), readStickY());
+if (stick.changed) combo.direction(stick.value);
+if (readDigitalInput()) combo.press(A); else combo.release(A);
+
+combo.update();
+// every call also accepts timestamps from your own clock, as in combo.update(timeMs)
+if (combo.trigger) playNote(combo.index, combo.speed);
+```
+
+The steps can also be gestures reported by other descriptors, such as a jab followed by a double tap. The [Combo guide](docs/combo.md) shows how, and describes the notation, the timing rules, and their limits.
 
 ### Rhythm from repeated inputs
 
@@ -283,6 +353,23 @@ stillness.update();
 if (stillness.settled) snapshotPose();
 ```
 
+### Sweep (an arm that drops)
+
+```cpp
+puara_gestures::Sweep drop;
+drop.threshold = 54.0;   // change that starts a sweep, in the unit of the data
+drop.windowMs = 600;     // ms the change may take
+drop.smoothMs = 120;     // low-pass filter (0 = off)
+drop.minInterval = 1500; // ms between two sweeps
+drop.watch = puara_gestures::Sweep::Down; // Up, Down or Both
+
+drop.update(readElevation());
+// or drop.update(value, timeMs) with timestamps from your own clock
+if (drop.trigger) startSection(drop.intensity);
+```
+
+The [Sweep and Jab guide](docs/sweep.md) compares the two detectors and helps choose one.
+
 ### Free-fall detection
 
 ```cpp
@@ -336,23 +423,30 @@ The [pointer guide](docs/pointer.md) explains the frames, the calibration gestur
 
 The `include/puara/utils` folder contains small helpers for sensor and data processing tasks.
 
-- `rollingminmax.h` — sliding min/max over a short window
-- `leakyintegrator.h` — smooth decay and signal energy tracking
-- `maprange.h` — scale one numeric range into another
-- `normalizer.h` — auto-ranging normalizer: map an unknown-range signal to 0..1 from its own extremes
-- `smooth.h` — moving average smoothing
-- `oneeuro.h` — 1€ filter: speed-adaptive smoothing for noisy interactive input
-- `peakdetector.h` — streaming local maxima/minima (peaks and troughs) with a noise guard
-- `threshold.h` — clamp values inside a range
-- `schmitttrigger.h` — two-threshold hysteresis gate for chatter-free on/off
-- `wrap.h` — angle wrapping utilities
-- `discretizer.h` — detect value changes
-- `circularbuffer.h` — fixed-size history storage
+- `rollingminmax.h`: sliding minimum and maximum over a short window
+- `leakyintegrator.h`: smooth decay and signal energy tracking
+- `maprange.h`: scale one numeric range into another
+- `normalizer.h`: auto-ranging normalizer that maps a signal of unknown range to 0..1 from its own extremes
+- `smooth.h`: moving average smoothing
+- `oneeuro.h`: 1€ filter (speed-adaptive smoothing for noisy interactive input)
+- `peakdetector.h`: streaming local maxima and minima (peaks and troughs) with a noise guard
+- `threshold.h`: clamp values inside a range
+- `schmitttrigger.h`: two-threshold hysteresis gate for on and off states without chatter
+- `wrap.h`: angle wrapping and unwrapping
+- `discretizer.h`: detect value changes
+- `numpad.h`: direction of a stick or a D-pad as a digit of the numeric keypad, with a dead zone and hysteresis
+- `circularbuffer.h`: fixed-size history storage
+- `blobDetector.h`: contiguous touched regions (blobs) in a 1D touch array, with their start, size and centre
+- `chrono.h`: the monotonic clock the descriptors use (milliseconds and microseconds)
 - `gyroCalibration.h`: gyroscope bias from readings taken at rest, with a check that the device did not move
+- `calibration.h` (`magnetometerCalibration_MinMaxScaling.h`): magnetometer hard-iron bias and soft-iron scaling from the minimum and maximum of each axis (needs Eigen)
+- `madgwickQuaternion.h`, `mahonyQuaternion.h` and `kalmanQuaternion.h`: orientation quaternions fused from 9-DoF IMU data, with a 6-DoF fallback when the magnetometer reads zero (Madgwick and Mahony)
 
 ## Documentation
 
 - API reference (Doxygen, built from `main`): https://puara.github.io/puara-gestures/
+- [Sweep and Jab: choosing between them](docs/sweep.md): what each detector reads, the same gestures seen by both, and the settings of `Sweep`.
+- [Combo: recognizing sequences of inputs](docs/combo.md): notation, symbols, timing, priority, and outputs of `Combo`, and the settings of `Numpad`.
 - [Pointing at a dome or a screen](docs/pointer.md): conventions, calibration and projection for `Pointer`, `PointerSphere` and `PointerPlane`.
 
 ## Build
@@ -392,14 +486,14 @@ Add this repo to `lib_deps`:
 
 ```ini
 lib_deps =
-  https://github.com/Puara/puara-gestures.git#v1.1.1
+  https://github.com/Puara/puara-gestures.git#v1.2.0
 ```
 
 For IMU sensor fusion support also add:
 
 ```ini
 lib_deps =
-  https://github.com/Puara/puara-gestures.git#v1.1.1
+  https://github.com/Puara/puara-gestures.git#v1.2.0
   https://github.com/malloch/IMU_Sensor_Fusion.git
 ```
 

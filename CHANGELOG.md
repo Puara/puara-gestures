@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.2.0
+
+This release adds the `Combo` and `Sweep` descriptors and the `Numpad` utility, fixes two bugs in `Button`, and adds missing comments, examples, and README entries.
+
+### Added
+
+- `Sweep`: one trigger when a continuous signal moves by more than `threshold` within `windowMs` milliseconds, with its direction, its size, a low-pass filter (`smoothMs`), a minimum interval and a choice of direction (`watch`). It suits gestures read from a position, such as an arm that drops. `docs/sweep.md` compares it with `Jab` (#155).
+- `Combo`: one trigger when a sequence of inputs is completed in time (#160, #163). Commands use the numpad notation of fighting games extended with named symbols (`236A`, `[4]6A`, `A&B`, `jabX+ > doubletap`), so any descriptor can feed it. It reports the command, its speed, and the progress of the command being played. `docs/combo.md` describes the notation and the timing rules.
+- `utils::Numpad`: turns a stick or four direction buttons into numpad directions, with a dead zone, hysteresis, and a mirror option (#163).
+
+### Fixed
+
+- `Button`: `update()` takes a `double` and `threshold` is a `double`. A fractional threshold was truncated (0.5 became 0, so every input counted as pressed), a fractional input such as 0.7 was truncated to 0, and a negative input counted as pressed because it was compared as an unsigned number (#159).
+- `Button`: the release of a hold set the unsigned `count` to -1. When `countInterval` was longer than the hold, `count` read 4294967295 until the tap window closed, and a tap in that window was lost. The release now sets `count` to 0 (#162).
+
+### Documentation
+
+The changes below come from #161.
+
+- Every public member of `Button`, `Shake`, `Spin3D`, the Madgwick, Mahony and Kalman filters, `Embedded_Magnetometer_Calibration`, `LeakyIntegrator`, `Tilt`, `Roll`, `BrushRubDetector` and `structs.h` has a comment. The filters state their units, their return values and that their frame is not yet checked against `Pointer`.
+- `MultiTouch` and the README say to call `reset()` before the first update of a new gesture. Called at that moment, `anchor()` keeps the previous geometry and `scale` stays at 1.
+- Fixed examples: the Madgwick example includes `puara/utils/madgwickQuaternion.h`, and the magnetometer calibration example reads the result from `myCalIMU.magn`.
+- `Spin3D` has an example.
+- The README lists every descriptor and utility, and has examples for `Tilt` and `Roll`, `BrushRubDetector` and `TouchArrayGestureDetector`.
+- The Doxygen site includes `docs/sweep.md` and shows the version of `library.properties`.
+
 ## 1.1.1
 
 This release fixes the direction of `Spin` with clang 19 and the build of the Doxygen documentation.

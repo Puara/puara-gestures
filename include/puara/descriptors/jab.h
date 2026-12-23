@@ -62,6 +62,10 @@ namespace puara_gestures
  * You can also tie an external variable and call `update()` without
  * arguments. `Jab2D` and `Jab3D` follow the same pattern for 2D and 3D axes.
  *
+ * Jab reads an acceleration. For a signal that describes a position, such as
+ * the elevation of an arm that drops, use `Sweep`. `docs/sweep.md` compares
+ * the two.
+ *
  * @ingroup puara_gestures_descriptors
  */
 class Jab
@@ -296,6 +300,7 @@ private:
 class Jab2D
 {
 public:
+  /** @brief Jab detectors of the X and Y axes, with their own settings and outputs. */
   Jab x{}, y{};
 
   Jab2D() = default;
@@ -481,6 +486,7 @@ public:
 class Jab3D
 {
 public:
+  /** @brief Jab detectors of the X, Y and Z axes, with their own settings and outputs. */
   Jab x{}, y{}, z{};
 
   Jab3D() = default;

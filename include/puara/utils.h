@@ -30,6 +30,7 @@
 #include <puara/utils/oneeuro.h>
 #include <puara/utils/peakdetector.h>
 #include <puara/utils/normalizer.h>
+#include <puara/utils/numpad.h>
 #include <puara/utils/rollingminmax.h>
 #include <puara/utils/schmitttrigger.h>
 #include <puara/utils/smooth.h>
@@ -89,8 +90,6 @@ float arrayAverage(const T* array, int start, int end)
 }
 
 /**
-
- /**
  * @brief Computes the average of non-zero elements in an array.
  *
  * This is useful when zeros represent missing data or inactive sensor

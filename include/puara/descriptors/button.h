@@ -87,17 +87,55 @@ public:
   }
 
   /**
-   * @brief Number of button press events counted during the current detection window.
+   * @brief Releases counted in the current tap window.
+   *
+   * Each release that ends a short press adds one and restarts the window.
+   * When no press follows within `countInterval` milliseconds, `tap`,
+   * `doubleTap` or `tripleTap` reports the count and `count` returns to 0.
+   * The release that ends a hold is not counted.
    */
   unsigned int count = 0;
+  /**
+   * @brief True while the input is at or above `threshold`.
+   */
   bool press = false;
+  /**
+   * @brief 1 during the one update in which a window closes with exactly one
+   * release, otherwise 0.
+   */
   unsigned int tap = 0;
+  /**
+   * @brief 1 during the one update in which a window closes with two
+   * releases, otherwise 0.
+   */
   unsigned int doubleTap = 0;
+  /**
+   * @brief 1 during the one update in which a window closes with three
+   * releases, otherwise 0. Four or more releases set none of the three flags.
+   */
   unsigned int tripleTap = 0;
+  /**
+   * @brief True once a press has lasted longer than `holdInterval`
+   * milliseconds, until its release.
+   */
   bool hold = false;
+  /**
+   * @brief Duration of the last press that ended before becoming a hold, in
+   * milliseconds.
+   */
   unsigned int pressTime = 0;
-  unsigned int threshold = 1;
+  /**
+   * @brief Input level at or above which the button counts as pressed.
+   */
+  double threshold = 1;
+  /**
+   * @brief Milliseconds without a new press, after the last release, before
+   * the taps of a window are reported (default 200).
+   */
   unsigned int countInterval = 200;
+  /**
+   * @brief Milliseconds a press must last to become a hold (default 5000).
+   */
   unsigned int holdInterval = 5000;
 
   /**
@@ -106,10 +144,9 @@ public:
    * This method updates internal tap/hold state using the provided value.
    * @param value Current button input value.
    */
-  void update(int value)
+  void update(double value)
   {
     long currentTime = static_cast<long>(puara_gestures::utils::getCurrentTimeMilliseconds());
-    value = value;
     if(value >= threshold)
     {
       if(!press)
@@ -124,9 +161,10 @@ public:
     }
     else if(hold)
     {
+      // The release of a hold does not count as a tap.
       hold = false;
       press = false;
-      count = -1;
+      count = 0;
     }
     else
     {
