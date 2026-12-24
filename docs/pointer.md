@@ -163,7 +163,7 @@ wall.height = 1.8;
 
 ## Example and tests
 
-`examples/arduino/descriptors/pointer/pointer.ino` shows the loop on a microcontroller. It reads a quaternion from a placeholder `readOrientation()`, handles a CENTER button and an ALIGN button with edge detection, and prints the dome position on the serial port.
+`examples/arduino/descriptors/pointer/pointer.ino` shows the loop on a microcontroller. It reads a quaternion from a placeholder `readOrientation()`, handles a CENTER button and an ALIGN button with edge detection, and prints the dome position on the serial port. `examples/arduino/descriptors/pointerPlane/pointerPlane.ino` moves a cursor on a flat screen with a simulated orientation.
 
 `tests/descriptors/pointer.cpp` covers the W3C conversion, the roll invariance, the three calibration gestures, the smoothing, the parallax formula and the round trips on both surfaces. Run it with the other host tests (see `tests/README.md`).
 
