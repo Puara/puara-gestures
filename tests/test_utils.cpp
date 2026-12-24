@@ -346,7 +346,6 @@ TEST_CASE("getCurrentTimeMicroseconds is monotonic", "[utils]")
     auto t1 = getCurrentTimeMicroseconds();
 
     REQUIRE(t1 >= t0);
-    REQUIRE(t1 - t0 >= 0);
 }
 
 // circularbuffer.h

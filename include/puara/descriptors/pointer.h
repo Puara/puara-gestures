@@ -143,7 +143,9 @@ inline Coord3D perpendicular(const Coord3D& d)
 }
 
 /**
- * @brief Spherical interpolation between the unit vectors `a` and `b`.
+ * @brief Spherical interpolation between two unit vectors.
+ * @param a Unit vector at the start.
+ * @param b Unit vector at the end.
  * @param t 0 returns `a`, 1 returns `b`, and the angle to `b` shrinks linearly.
  */
 inline Coord3D slerp(const Coord3D& a, const Coord3D& b, double t)

@@ -221,10 +221,6 @@ private:
         my *= recipNorm;
         mz *= recipNorm;
 
-        double _2q0mx = 2.0 * q0 * mx;
-        double _2q0my = 2.0 * q0 * my;
-        double _2q0mz = 2.0 * q0 * mz;
-        double _2q1mx = 2.0 * q1 * mx;
         double hx = mx * (0.5 - q2q2 - q3q3) + my * (q1q2 - q0q3) + mz * (q1q3 + q0q2);
         double hy = mx * (q1q2 + q0q3) + my * (0.5 - q1q1 - q3q3) + mz * (q2q3 - q0q1);
         double bx = std::sqrt(hx * hx + hy * hy);

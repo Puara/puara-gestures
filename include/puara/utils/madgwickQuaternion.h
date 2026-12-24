@@ -218,9 +218,6 @@ private:
         double _2q2 = 2.0 * q2;
         double _2q3 = 2.0 * q3;
         double _2q0q2 = 2.0 * q0 * q2;
-        double _2q0q3 = 2.0 * q0 * q3;
-        double _2q1q2 = 2.0 * q1 * q2;
-        double _2q1q3 = 2.0 * q1 * q3;
         double _2q2q3 = 2.0 * q2 * q3;
         double q0q0 = q0 * q0;
         double q0q1 = q0 * q1;
