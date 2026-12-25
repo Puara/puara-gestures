@@ -22,10 +22,9 @@ namespace puara_gestures
    * tap sensor, a footswitch) sampled over time.
    *
    * @details
-   * Feed `Rhythm` the same kind of discrete signal you would feed a
-   * @ref Button: a value that goes above `threshold` on an event ("onset")
-   * and back below it afterwards. From the timing of successive onsets it
-   * derives:
+   * Feed `Rhythm` the same kind of discrete signal as a @ref Button (a value
+   * that goes above `threshold` on an event, the "onset", and back below it
+   * afterwards). From the timing of successive onsets it derives:
    *   - `interval`  : the last inter-onset interval (IOI) in milliseconds;
    *   - `frequency` : instantaneous onset rate in Hz (`1000 / interval`);
    *   - `period`    : a smoothed estimate of the underlying beat/pulse (ms);

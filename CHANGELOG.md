@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Arduino examples for `Jab2D`, `Spin3D` and `PointerPlane`.
+
+### Fixed
+
+- `MadgwickQuaternionFilter`: one term of the magnetometer correction used the wrong axis. The orientation of a device both tilted and turned settled several degrees away (up to 12 degrees over 300 simulated poses, 0.1 degree now). The accelerometer and gyroscope mode was correct.
+- The Madgwick and Mahony filters no longer declare unused variables, and the library compiles without a warning with `-Wall -Wextra`.
+
 ## 1.2.0
 
 This release adds the `Combo` and `Sweep` descriptors and the `Numpad` utility, fixes two bugs in `Button`, and adds missing comments, examples, and README entries.

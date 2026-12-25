@@ -218,9 +218,6 @@ private:
         double _2q2 = 2.0 * q2;
         double _2q3 = 2.0 * q3;
         double _2q0q2 = 2.0 * q0 * q2;
-        double _2q0q3 = 2.0 * q0 * q3;
-        double _2q1q2 = 2.0 * q1 * q2;
-        double _2q1q3 = 2.0 * q1 * q3;
         double _2q2q3 = 2.0 * q2 * q3;
         double q0q0 = q0 * q0;
         double q0q1 = q0 * q1;
@@ -247,7 +244,7 @@ private:
         _2q0my = 2.0 * q0 * my;
         _2q0mz = 2.0 * q0 * mz;
         _2q1mx = 2.0 * q1 * mx;
-        hx = mx * q0q0 - _2q0my * q3 + _2q0mz * q2 + mx * q1q1 + _2q1 * my * q2 + _2q1mx * q3 - mx * q2q2 - mx * q3q3;
+        hx = mx * q0q0 - _2q0my * q3 + _2q0mz * q2 + mx * q1q1 + _2q1 * my * q2 + _2q1 * mz * q3 - mx * q2q2 - mx * q3q3;
         hy = _2q0mx * q3 + my * q0q0 - _2q0mz * q1 + _2q1mx * q2 - my * q1q1 + my * q2q2 + _2q2 * mz * q3 - my * q3q3;
         _2bx = std::sqrt(hx * hx + hy * hy);
         _2bz = -_2q0mx * q2 + _2q0my * q1 + mz * q0q0 + _2q1mx * q3 - mz * q1q1 + _2q2 * my * q3 - mz * q2q2 + mz * q3q3;
