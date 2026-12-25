@@ -46,19 +46,20 @@ namespace puara_gestures
  * // in your sensor loop:
  * jab.update(sensor.readY());
  * if(jab.trigger)
- *   on_jab(jab.direction, jab.intensity);
+ *   on_jab(jab.direction);
  * @endcode
+ *
+ * The range still grows after `trigger`, so read `intensity` a few
+ * milliseconds later when the strength matters (docs/examples.md shows how).
  *
  * The window is counted in updates (10 by default, see `window()`): call
  * `update()` once per new sensor sample, so the window lasts the same time
  * whatever the rate of the loop that calls it.
  *
- * @note Before this version, `threshold` was an `int`, `current_value()`
- * kept the last range above the threshold forever and its sign only
- * reflected whether both extremes were negative. Pin puara-gestures v0.2.0
- * (or any commit before this change) for that behaviour. In the Arduino IDE,
- * install version 1.0.0 of the library (tag v1.0 of puara-gestures-arduino).
- * See CHANGELOG.md.
+ * @note Up to version 0.2.0 (1.0.0 of the Arduino library), `threshold` was an
+ * `int`, `current_value()` kept the last range above the threshold until the
+ * next jab, and its sign only told whether both extremes were negative. The
+ * notes of version 1.1.0 in CHANGELOG.md explain how to stay on that behaviour.
  *
  * You can also tie an external variable and call `update()` without
  * arguments. `Jab2D` and `Jab3D` follow the same pattern for 2D and 3D axes.
@@ -194,7 +195,7 @@ public:
   /**
    * @brief Update the detector using the tied external input value.
    *
-   * @return 1 if the tied value exists and the update was processed;
+   * @return 1 if the tied value exists and the update was processed
    *         0 otherwise.
    */
   int update()
@@ -297,7 +298,7 @@ private:
  * // in your loop:
  * jab2d.update(sensor.readX(), sensor.readY());
  * if(jab2d.triggered())
- *   on_jab(jab2d.strongest(), jab2d.y.direction);
+ *   on_jab(jab2d.strongest()); // 0 for X, 1 for Y
  * @endcode
  */
 class Jab2D

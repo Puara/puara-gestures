@@ -51,7 +51,7 @@ namespace puara_gestures
    * Arduino `loop()`, a thread, or an ossia score process.
    *
    * @note The magnetometer must be calibrated (hard/soft-iron) for the
-   * heading to be accurate; see the magnetometer calibration utilities.
+   * heading to be accurate (see the magnetometer calibration utilities).
    *
    * Example usage with tied data:
    * @code
@@ -125,7 +125,7 @@ public:
 
   /**
    * @brief Update the heading from accelerometer and magnetometer vectors.
-   * @param accl Acceleration vector (units cancel; direction is what matters).
+   * @param accl Acceleration vector, in any unit (only its direction counts).
    * @param magn Magnetic field vector in the same body frame as `accl`.
    * @return The updated heading in degrees.
    */
@@ -164,7 +164,7 @@ public:
 
   /**
    * @brief Update the heading from the tied external IMU sample.
-   * @return 1 when update succeeds; 0 if no tied input is available.
+   * @return 1 when update succeeds, 0 if no tied input is available.
    */
   int update()
   {

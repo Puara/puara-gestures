@@ -26,19 +26,19 @@ namespace puara_gestures
    * A resting accelerometer reads ~1 g (gravity). When the device is dropped,
    * thrown, or tossed, it briefly becomes weightless and the acceleration
    * magnitude falls toward 0. `Freefall` watches that magnitude and flags the
-   * weightless window, timing how long it lasts — a playful, expressive
-   * trigger for throw-to-play, catch, or drop-activated gestures.
+   * weightless window and times it, which suits throw-to-play, catch, or
+   * drop-activated gestures.
    *
-   *   - `freefall` : true while the magnitude is at/below `threshold`;
-   *   - `onset`    : true for one update when free-fall begins (the drop);
-   *   - `landed`   : true for one update when it ends (caught/landed);
-   *   - `fallTime` : length of the current (or just-finished) fall, in ms;
-   *   - `magnitude`: the acceleration magnitude last evaluated.
+   *   - `freefall` : true while the magnitude is at/below `threshold`
+   *   - `onset`    : true for one update when free-fall begins (the drop)
+   *   - `landed`   : true for one update when it ends (caught/landed)
+   *   - `fallTime` : length of the current (or just-finished) fall, in ms
+   *   - `magnitude`: the acceleration magnitude last evaluated
    *
    * Feed it a `Coord3D` acceleration (the magnitude is computed for you) or a
    * pre-computed magnitude. `threshold` is in the same units as the input:
-   * with acceleration in g, ~0.3 works well; scale up for m/s^2. The
-   * free-fall test is deterministic; `fallTime` uses the library monotonic
+   * with acceleration in g, ~0.3 works well (about 3 in m/s^2). The
+   * free-fall test is deterministic, and `fallTime` uses the library monotonic
    * clock. It behaves identically in an Arduino `loop()`, a thread, or an
    * ossia score process. The `update(magnitude, timeMs)` and
    * `update(accel, timeMs)` overloads take the time from the caller, for
@@ -51,7 +51,10 @@ namespace puara_gestures
    *
    * puara_gestures::Coord3D accel{};
    * puara_gestures::Freefall freefall(&accel);
-   * freefall.threshold = 0.3; // g
+   *
+   * void setup() {
+   *   freefall.threshold = 0.3; // g
+   * }
    *
    * void loop() {
    *   accel = readAcceleration(); // in g

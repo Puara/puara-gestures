@@ -23,7 +23,7 @@ namespace puara_gestures
    * phrases, reporting when each one starts, ends, and how long it lasts.
    *
    * @details
-   * Expressive playing comes in phrases — a gesture, a stroke, a held move —
+   * Expressive playing comes in phrases (a gesture, a stroke, a held move)
    * separated by quiet. `Segmenter` watches an activity signal (motion
    * energy, a @ref Shake output, |gyro|, breath pressure) and marks the
    * boundaries of each active phrase, so you can trigger envelopes, arm a
@@ -32,14 +32,14 @@ namespace puara_gestures
    * It uses hysteresis to stay robust to noise (a phrase starts when the
    * signal rises to `onThreshold` and ends when it falls to `offThreshold`),
    * plus optional debouncing to reject blips and gaps:
-   *   - `active`   : true during a phrase;
-   *   - `onset`    : true for one update when a phrase begins;
-   *   - `offset`   : true for one update when a phrase ends;
-   *   - `duration` : length of the current (or just-finished) phrase in ms;
-   *   - `samples`  : the same length counted in `update()` calls;
-   *   - `count`    : how many phrases have completed.
+   *   - `active`   : true during a phrase
+   *   - `onset`    : true for one update when a phrase begins
+   *   - `offset`   : true for one update when a phrase ends
+   *   - `duration` : length of the current (or just-finished) phrase in ms
+   *   - `samples`  : the same length counted in `update()` calls
+   *   - `count`    : how many phrases have completed
    *
-   * The hysteresis gate is deterministic; `duration` uses the library
+   * The hysteresis gate is deterministic, and `duration` uses the library
    * monotonic clock. It behaves identically in an Arduino `loop()`, a thread,
    * or an ossia score process. The `update(value, timeMs)` overload takes the
    * time from the caller, for recorded data, a host clock, or tests.
@@ -96,7 +96,7 @@ public:
 
   /** @brief Activity level that starts a phrase. */
   double onThreshold = 0.1;
-  /** @brief Activity level that ends a phrase; keep below onThreshold. */
+  /** @brief Activity level that ends a phrase. Keep it below onThreshold. */
   double offThreshold = 0.05;
   /** @brief Consecutive above-threshold updates required to confirm an onset (debounce). */
   unsigned int minActiveSamples = 1;
@@ -209,7 +209,7 @@ public:
 
   /**
    * @brief Update the segmenter from a `Coord1D` input.
-   * @param reading Input coordinate; its `x` component is used.
+   * @param reading Input coordinate, whose `x` component is used.
    * @return 1 while active, 0 otherwise.
    */
   int update(Coord1D reading) { return Segmenter::update(reading.x); }

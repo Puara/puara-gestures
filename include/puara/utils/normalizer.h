@@ -15,7 +15,7 @@ namespace puara_gestures::utils
 /**
  * @class Normalizer
  * @brief Rescales an incoming signal to a fixed output range using the
- * min and max it has actually seen — no manual calibration.
+ * min and max it has seen, without a manual calibration.
  *
  * @details
  * Every sensor has a different, often unknown, range. `Normalizer` learns it
@@ -50,7 +50,7 @@ public:
   double outMin = 0.0;
   /** @brief Upper bound of the output range. */
   double outMax = 1.0;
-  /** @brief Per-update relaxation of the learned range in [0, 1); 0 = expand-only. */
+  /** @brief Per-update relaxation of the learned range in [0, 1). With 0, the range only expands. */
   double decay = 0.0;
   /** @brief When false, the learned min/max are frozen (stops adapting). */
   bool calibrating = true;
@@ -128,7 +128,7 @@ public:
     return current_value;
   }
 
-  /** @brief Clear the learned range; the next update() re-seeds it. */
+  /** @brief Clear the learned range. The next update() starts a new one. */
   void reset()
   {
     initialized = false;

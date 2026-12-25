@@ -26,23 +26,23 @@ namespace puara_gestures
    * Where @ref TouchArrayGestureDetector reports brush/rub features from a
    * sensor array, `MultiTouch` works from the *positions of two contacts* and
    * extracts the classic relational multi-touch gestures used on trackpads
-   * and phones — pinch/spread (scale), two-finger twist (rotation), and the
+   * and phones: pinch/spread (scale), two-finger twist (rotation), and the
    * moving midpoint (pan). These map naturally to expressive continuous
    * controls: scale to a filter cutoff or zoom, rotation to a parameter dial,
    * the centroid to an XY position.
    *
    * Feed it the two finger coordinates each frame:
-   *   - `distance`      : current separation of the two points;
-   *   - `center`        : their midpoint (pan / XY);
-   *   - `angle`         : orientation of the line between them (radians);
+   *   - `distance`      : current separation of the two points
+   *   - `center`        : their midpoint (pan / XY)
+   *   - `angle`         : orientation of the line between them (radians)
    *   - `scale`         : `distance` relative to the reference (1.0 = same as
-   *                       when the gesture was anchored; 2.0 = spread twice as
-   *                       far apart; 0.5 = pinched to half);
-   *   - `spread`        : signed change in distance from the reference;
+   *                       when the gesture was anchored, 2.0 = spread twice as
+   *                       far apart, 0.5 = pinched to half)
+   *   - `spread`        : signed change in distance from the reference
    *   - `rotation`      : accumulated twist since the reference (radians,
-   *                       unwrapped across the +/-pi boundary);
+   *                       unwrapped across the +/-pi boundary)
    *   - `distanceDelta` / `rotationDelta` : per-update change, i.e. pinch and
-   *                       twist velocity.
+   *                       twist velocity
    *
    * The first `update()` sets the reference that `scale`, `spread` and
    * `rotation` are measured against. When a new two-finger gesture begins
@@ -152,7 +152,7 @@ public:
 
   /**
    * @brief Update from the tied external touch points.
-   * @return 1 when update succeeds; 0 if either tied input is missing.
+   * @return 1 when update succeeds, 0 if either tied input is missing.
    */
   int update()
   {
@@ -200,7 +200,7 @@ public:
     return 1;
   }
 
-  /** @brief Clear all state; the next update() re-anchors the reference. */
+  /** @brief Clear all state. The next update() takes a new reference. */
   void reset()
   {
     distance = 0.0;

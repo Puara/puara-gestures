@@ -117,8 +117,8 @@ inline Quaternion fromW3C(double alphaDeg, double betaDeg, double gammaDeg)
  * #include <puara/descriptors/pointer.h>
  *
  * puara_gestures::Pointer pointer;
- * pointer.smoothing = 0.05; // seconds
  *
+ * void setup() { pointer.smoothing = 0.05; } // seconds
  * void onOrientation(double alpha, double beta, double gamma, double dt) {
  *   pointer.updateW3C(alpha, beta, gamma, dt);
  *   double az = pointer.azimuth;   // degrees, clockwise from the front

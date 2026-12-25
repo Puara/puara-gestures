@@ -51,13 +51,33 @@ Browsers only give motion data to pages served over HTTPS, and iOS also asks the
 
 ### From a sensor fusion filter
 
-`pointer.update(quaternion, dt)` takes any orientation quaternion that rotates device coordinates into the room frame above. The library's Madgwick, Mahony and Kalman filters produce quaternions, and we have not yet tested their frame convention with `Pointer` on recorded data. Check it on the real device before relying on it:
+`pointer.update(quaternion, dt)` takes any orientation quaternion that rotates device coordinates into a room whose z axis points up. The Madgwick, Mahony and Kalman filters of the library give such a quaternion:
+
+```cpp
+puara_gestures::MahonyQuaternionFilter filter(1.0, 0.1);
+puara_gestures::Pointer pointer;
+
+void setup()
+{
+  filter.startFrom(readImu()); // with the device at rest
+}
+
+void loop()
+{
+  if(filter.update(readImu(), true)) // gyroscope in degrees per second
+    pointer.update(filter.getQuaternion());
+}
+```
+
+The filters put the magnetic north on the x axis of the room, so a device that points north gives the azimuth 90 until the first `center()`. Without a magnetometer, the azimuth starts anywhere and drifts, and the calibration also corrects that. The elevation comes from gravity in both cases.
+
+The accelerometer, the gyroscope and the magnetometer have to use the same right-handed axes (see `OrientationFilter` in `include/puara/utils/orientationFilter.h`). We tested the filters with `Pointer` on simulated readings, and not yet on an instrument. Check these points on your device:
 
 1. Call `pointer.resetCalibration()`.
-2. Point the device's `axis` to the front, then to the right, then straight up.
-3. Read `pointer.rawDirection` each time. It should be close to (0, 1, 0), then (1, 0, 0), then (0, 0, 1), with an arbitrary heading offset on the first two.
+2. Point the device's `axis` to the front, turn it by a quarter turn to the right, and point it straight up.
+3. Read `pointer.azimuth` and `pointer.elevation` each time. The azimuth should grow by 90 between the first two, and the elevation should be close to 0, 0 and 90.
 
-If the filter uses another earth frame (north-east-down, for example) or returns the rotation from room to device coordinates, swap the axes or pass `pointer_math::conjugate(q)`. Without a magnetometer the filters use 6 degrees of freedom and their heading drifts, which the calibration also corrects.
+If the azimuth decreases, or if the elevation moves the wrong way, one of the sensors uses other axes. For a filter that returns the rotation from room to device coordinates, pass `pointer_math::conjugate(q)`.
 
 ## Calibration
 

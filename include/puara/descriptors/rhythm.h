@@ -25,20 +25,20 @@ namespace puara_gestures
    * Feed `Rhythm` the same kind of discrete signal as a @ref Button (a value
    * that goes above `threshold` on an event, the "onset", and back below it
    * afterwards). From the timing of successive onsets it derives:
-   *   - `interval`  : the last inter-onset interval (IOI) in milliseconds;
-   *   - `frequency` : instantaneous onset rate in Hz (`1000 / interval`);
+   *   - `interval`  : the last inter-onset interval (IOI) in milliseconds
+   *   - `frequency` : instantaneous onset rate in Hz (`1000 / interval`)
    *   - `period`    : a smoothed estimate of the underlying beat/pulse (ms),
-   *                   which follows a new tempo after three similar intervals;
-   *   - `tempo`     : the beat tempo in BPM (`60000 / period`);
+   *                   which follows a new tempo after three similar intervals
+   *   - `tempo`     : the beat tempo in BPM (`60000 / period`)
    *   - `figure`    : the last IOI expressed relative to the beat
-   *                   (1.0 = beat, 0.5 = half a beat, 2.0 = two beats);
+   *                   (1.0 = beat, 0.5 = half a beat, 2.0 = two beats)
    *   - `subdivision`: how many equal parts the last IOI splits the beat into
-   *                   (2 = eighths, 3 = triplet, 4 = sixteenths, 1 = on/over the beat);
+   *                   (2 = eighths, 3 = triplet, 4 = sixteenths, 1 = on/over the beat)
    *   - `beat` / `bar`: the current beat position inside the bar and the bar
    *                   count, advanced on each onset by the time since the
-   *                   previous one;
+   *                   previous one
    *   - `timeSignatureNumerator` / `timeSignatureDenominator`: the working
-   *                   meter, optionally re-estimated from bar-length gaps.
+   *                   meter, optionally re-estimated from bar-length gaps
    *
    * Taps at half or twice the tempo count as eighths or half notes, so
    * `tempo` stays where it was. Call `reset()` to start from a new pulse.
@@ -54,13 +54,13 @@ namespace puara_gestures
    *
    * @warning Time-signature detection is a best-effort heuristic, not a
    * reliable meter tracker. Frequency, interval, period, tempo, figure and
-   * subdivision are derived directly from onset timing and are dependable;
-   * `beat`/`bar` are a plain phase counter over the estimated period. The
+   * subdivision are derived directly from onset timing and are dependable,
+   * and `beat`/`bar` are a plain phase counter over the estimated period. The
    * meter itself (`timeSignatureNumerator`/`timeSignatureDenominator`)
    * cannot be recovered from onset timing alone without accent/velocity
    * information, so it defaults to whatever you configure. The optional
    * `estimateTimeSignature` guess (see below) is experimental and only works
-   * when bars are separated by a clear pause; treat its output as a hint.
+   * when bars are separated by a clear pause, so treat its output as a hint.
    *
    * Example usage with tied data:
    * @code
@@ -123,7 +123,7 @@ public:
   /**
    * @brief Beat-period smoothing factor in [0, 1).
    *
-   * Higher values track the incoming pulse more slowly (steadier tempo);
+   * Higher values track the incoming pulse more slowly (steadier tempo)
    * lower values react faster to tempo changes.
    */
   double smoothing = 0.5;
@@ -141,7 +141,7 @@ public:
    * the meter stays whatever you configure it to.
    *
    * @warning Experimental and low-confidence. It only fires when bars are
-   * separated by a pause of roughly 1.75x the beat or more; steady playing
+   * separated by a pause of roughly 1.75x the beat or more. Steady playing
    * with no gap between bars, or subdivisions longer than that ratio, will
    * mislead it. It never sets the denominator. Prefer configuring
    * `timeSignatureNumerator`/`timeSignatureDenominator` directly when the
@@ -174,14 +174,14 @@ public:
   /**
    * @brief Working meter numerator (beats per bar).
    * @warning Not reliably detectable from onset timing alone. Defaults to the
-   * value you set; only re-estimated (numerator only) when
+   * value you set, and is only re-estimated (numerator only) when
    * `estimateTimeSignature` is on and a bar-length gap is seen. See the class
    * warning.
    */
   int timeSignatureNumerator = 4;
   /**
    * @brief Working meter denominator (note value that gets the beat).
-   * @warning Never auto-detected; always the value you configure.
+   * @warning Never detected. It is always the value you configure.
    */
   int timeSignatureDenominator = 4;
 
@@ -230,7 +230,7 @@ public:
    * @brief Update the rhythm detector from the tied external input value.
    *
    * This overload reads the latest input from `tied_data` and processes it.
-   * @return 1 when update succeeds; 0 if no tied input is available.
+   * @return 1 when update succeeds, 0 if no tied input is available.
    */
   int update()
   {
@@ -466,7 +466,7 @@ private:
     {
       return 1;
     }
-    // fig < 1 -> the beat is subdivided; round to how many parts it split into.
+    // Below 1, the interval is a part of the beat. Round to the number of parts.
     int parts = static_cast<int>(std::lround(1.0 / fig));
     if(parts < 1)
     {

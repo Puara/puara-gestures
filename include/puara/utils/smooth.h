@@ -53,9 +53,7 @@ public:
   /**
    * @brief History of the most recent values, newest first.
    *
-   * It is a `boost::circular_buffer` with a capacity of `size`. Reads such as
-   * `empty()`, `size()`, `front()`, `back()` and iteration work as they did
-   * on the earlier `std::list`.
+   * It is a `boost::circular_buffer` with a capacity of `size`.
    */
   boost::circular_buffer<double> list;
 

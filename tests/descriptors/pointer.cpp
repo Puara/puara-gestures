@@ -558,3 +558,37 @@ TEST_CASE("Pointer goes to its first direction without smoothing", "[descriptors
   pointer.update(toTheRight, 0.01);
   CHECK(pointer.azimuth == Catch::Approx(90.0));
 }
+
+TEST_CASE("Pointer reads the orientation filters", "[descriptors][pointer]")
+{
+  // The x axis of the room of the filters points to the magnetic north.
+  const Coord3D up{0.0, 0.0, 1.0}, field{0.342, 0.0, -0.940};
+  const auto pointingAt = [&](double bearing, double elevation) {
+    // The device starts with its y axis to the north, turns clockwise and tilts.
+    const Quaternion pose = multiply(
+        axisAngle(up, -(90.0 + bearing) * deg), axisAngle({1.0, 0.0, 0.0}, elevation * deg));
+    Imu9Axis imu{};
+    imu.accl = rotate(conjugate(pose), up);
+    imu.magn = rotate(conjugate(pose), field);
+    MahonyQuaternionFilter filter;
+    filter.startFrom(imu);
+    filter.updateWithPeriod(imu, 0.01);
+    return filter.getQuaternion();
+  };
+
+  Pointer pointer;
+  pointer.update(pointingAt(0.0, 0.0));
+  CHECK(pointer.azimuth == Catch::Approx(90.0));
+
+  pointer.center(0.0);
+  for(double bearing : {0.0, 45.0, 90.0, -120.0})
+  {
+    for(double elevation : {-30.0, 0.0, 60.0})
+    {
+      CAPTURE(bearing, elevation);
+      pointer.update(pointingAt(bearing, elevation));
+      CHECK(pointer.azimuth == Catch::Approx(bearing).margin(1e-6));
+      CHECK(pointer.elevation == Catch::Approx(elevation).margin(1e-6));
+    }
+  }
+}

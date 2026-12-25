@@ -56,7 +56,7 @@ namespace puara_gestures
  * // in your sensor loop:
  * drop.update(readElevation());
  * if(drop.trigger)
- *   on_drop(drop.intensity);
+ *   on_drop();
  * @endcode
  *
  * Sweep and Jab both compare extremes over a window, and they answer
@@ -124,7 +124,10 @@ public:
   /** @brief +1 if the last sweep went up, -1 if it went down, 0 before the first one. */
   int direction = 0;
 
-  /** @brief Largest change reached during the last sweep, held until the next one. */
+  /**
+   * @brief Largest change reached during the last sweep, held until the next
+   * one. It grows after `trigger`, until the movement ends.
+   */
   double intensity = 0.0;
 
   /** @brief Number of sweeps detected since construction or `reset()`. */
@@ -225,7 +228,7 @@ public:
 
   /**
    * @brief Update the detector using the tied external input value.
-   * @return 1 if the tied value exists and the update was processed;
+   * @return 1 if the tied value exists and the update was processed
    *         0 otherwise.
    */
   int update()

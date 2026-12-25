@@ -27,8 +27,8 @@ namespace puara_gestures
    * angle, a smoothed touch coordinate) while the expressive information is
    * in how fast it is *changing*. `Derivative` differentiates the incoming
    * value over time to give velocity (1st derivative), acceleration (2nd),
-   * and jerk (3rd) — the classic "how fast / speeding up / snap" trio that
-   * makes position sensors feel alive when mapped to synthesis.
+   * and jerk (3rd), three values that make position sensors feel alive when
+   * mapped to synthesis.
    *
    * Derivatives amplify noise, so smooth the input first (e.g. with
    * @ref puara_gestures::utils::OneEuro) or the `velocity` output afterward
@@ -128,14 +128,14 @@ public:
 
   /**
    * @brief Update from a `Coord1D` input.
-   * @param reading Input coordinate; its `x` component is used.
+   * @param reading Input coordinate, whose `x` component is used.
    * @return The updated velocity.
    */
   double update(Coord1D reading) { return Derivative::update(reading.x); }
 
   /**
    * @brief Update from the tied external value.
-   * @return 1 when update succeeds; 0 if no tied input is available.
+   * @return 1 when update succeeds, 0 if no tied input is available.
    */
   int update()
   {

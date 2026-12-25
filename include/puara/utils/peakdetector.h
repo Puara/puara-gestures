@@ -21,8 +21,8 @@ namespace puara_gestures::utils
  * Feed a signal one sample at a time and `PeakDetector` reports the instant
  * it turns around: a `peak` when the value stops rising and starts falling,
  * a `trough` when it stops falling and starts rising. Useful for turning a
- * continuous control into events — a gesture reaching its extent, a bounce,
- * an oscillation cycle — without buffering the whole signal.
+ * continuous control into events (a gesture reaching its extent, a bounce,
+ * an oscillation cycle) without buffering the whole signal.
  *
  * Detection works on the slope sign, so a turning point is confirmed on the
  * sample *after* the extremum (one-sample latency) and the reported

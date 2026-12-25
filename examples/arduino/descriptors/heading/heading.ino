@@ -1,7 +1,6 @@
 // Puara Gestures - Heading (tilt-compensated compass) example
 // Computes the compass heading (yaw) from accelerometer + magnetometer using
-// the puara_gestures::Heading descriptor. Together with Tilt and Roll this
-// gives a full 3D pointing direction.
+// the puara_gestures::Heading descriptor.
 //
 // Heading uses the same axes as Tilt and Roll: X to the front, Y to the left
 // and Z up, with the accelerometer at +1 g on Z when the device lies flat. The

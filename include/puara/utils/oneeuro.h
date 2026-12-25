@@ -37,19 +37,19 @@ namespace puara_gestures::utils
  *
  * Two knobs shape the behaviour:
  *   - `mincutoff` : the cutoff (Hz) used when the signal is still. Lower =
- *                   smoother/steadier but laggier; higher = snappier but
+ *                   smoother/steadier but laggier, and higher = snappier but
  *                   noisier. Start around 1.0 and lower it if the output
  *                   still jitters at rest.
  *   - `beta`      : how strongly the cutoff opens up with speed. Higher =
  *                   less lag on fast moves. Start at 0.0 and raise it if
  *                   fast motion feels delayed.
- *   - `dcutoff`   : cutoff (Hz) of the internal speed estimate; the default
+ *   - `dcutoff`   : cutoff (Hz) of the internal speed estimate. The default
  *                   of 1.0 rarely needs changing.
  *
  * Timing can come from the library's monotonic clock (call `filter(value)`)
  * or be supplied explicitly (call `filter(value, dt)`), so it behaves the
  * same in an Arduino `loop()`, a thread, or an ossia score process. It is
- * header-only and uses only doubles (no STL, no Boost, no allocation).
+ * header-only, uses only doubles and does not allocate memory.
  *
  * Example:
  * @code

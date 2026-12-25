@@ -4,18 +4,18 @@
 // --------------------------
 // On a microcontroller, heap memory is scarce and heap fragmentation is a
 // real problem: repeatedly pushing/popping from a std::vector or std::deque
-// allocates and frees small blocks, which can corrupt the heap over time.
+// allocates and frees small blocks, until no free block is large enough.
 //
 // CircularBuffer allocates its storage exactly once at construction and never
 // grows beyond that capacity.  When it is full, the oldest value is silently
 // overwritten, giving you a constant-memory "sliding window" of the most
-// recent N samples — no allocations, no copies, O(1) push.
+// recent N samples, without allocations or copies.
 //
 // This makes it the right building block for anything that needs a rolling
 // history: smoothing (Smooth), sliding min/max (RollingMinMax), onset
 // detection, or any feature that looks at "the last N readings".
-// Both Smooth and RollingMinMax in puara-gestures use CircularBuffer
-// internally for exactly this reason.
+// RollingMinMax uses CircularBuffer internally, and Smooth uses the same
+// container from Boost.
 
 #include <Arduino.h>
 #include <boost-embedded-190.h>
@@ -24,7 +24,7 @@
 void setup() {
   Serial.begin(115200);
 
-  // Capacity of 4; a fifth push evicts the oldest element
+  // With a capacity of 4, a fifth value replaces the oldest one.
   puara_gestures::utils::CircularBuffer<double> buf(4);
 
   constexpr double values[] = {10.0, 20.0, 30.0, 40.0, 50.0};

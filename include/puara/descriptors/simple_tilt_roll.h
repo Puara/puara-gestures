@@ -16,14 +16,18 @@ namespace puara_gestures
 
 /**
  * @class Tilt_Roll
- * @brief Lightweight 3DoF tilt and roll extractor for IMUs without a magnetometer.
+ * @brief Tilt and roll from an accelerometer alone.
  *
  * @ingroup puara_gestures_descriptors
- * @details This class computes tilt and roll from accelerometer data using a simple
- * trig-based approximation. It does not perform full attitude estimation or
- * magnetic heading correction, and it assumes the accelerometer is dominated by
- * gravity. In dynamic motion or when linear acceleration is present, the
- * result may be less precise than a full sensor-fusion filter.
+ * @details The two angles come from the direction of gravity, in radians. Tilt
+ * is the elevation of the X axis, from -PI/2 to PI/2. Roll is 0 when the Y axis
+ * points up and PI/2 when the Z axis does (a device that lies flat), from -PI
+ * to PI. @ref Tilt and @ref Roll give the same angles.
+ *
+ * The angles are exact at rest. An acceleration of the hand changes them,
+ * because the accelerometer cannot tell it from gravity. @ref Tilt and
+ * @ref Roll also read a gyroscope and stay close to the real angles while the
+ * device moves.
  *
  * It can optionally use a tied `Coord3D` pointer so the caller may update raw
  * IMU data externally and then call `update()` without parameters.
@@ -122,7 +126,7 @@ public:
    *
    * This overload reads the current accelerometer values from the tied
    * `Coord3D` pointers and computes the current orientation.
-   * @return 1 when the update is processed; 0 if no tied data is available.
+   * @return 1 when the update is processed, 0 if no tied data is available.
    */
   int update()
   {
