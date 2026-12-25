@@ -178,25 +178,7 @@ public:
   double update(double data, long timeMs)
   {
     trigger = false;
-
-    if(!started || timeMs < lastTime)
-    {
-      started = true;
-      intervalRunning = false;
-      sliceCount = 0;
-      smoothed = data;
-    }
-    else if(smoothMs == 0)
-    {
-      smoothed = data;
-    }
-    else
-    {
-      const double elapsed = static_cast<double>(timeMs - lastTime);
-      smoothed += (data - smoothed)
-                  * (1.0 - std::exp(-elapsed / static_cast<double>(smoothMs)));
-    }
-    lastTime = timeMs;
+    follow(data, timeMs);
 
     const MinMax<double> range = updateWindow(smoothed, timeMs);
     const double rise = smoothed - range.min;
@@ -312,6 +294,29 @@ private:
   };
 
   static constexpr std::size_t slicesPerWindow = 32;
+
+  /** Updates `smoothed`, and starts again when the time goes back. */
+  void follow(double data, long timeMs)
+  {
+    if(!started || timeMs < lastTime)
+    {
+      started = true;
+      intervalRunning = false;
+      sliceCount = 0;
+      smoothed = data;
+    }
+    else if(smoothMs == 0)
+    {
+      smoothed = data;
+    }
+    else
+    {
+      const double elapsed = static_cast<double>(timeMs - lastTime);
+      smoothed += (data - smoothed)
+                  * (1.0 - std::exp(-elapsed / static_cast<double>(smoothMs)));
+    }
+    lastTime = timeMs;
+  }
 
   /**
    * True on the update where `change` goes above the threshold, which disarms

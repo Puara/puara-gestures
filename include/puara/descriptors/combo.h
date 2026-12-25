@@ -201,9 +201,10 @@ public:
   explicit Combo(std::size_t historySize = 64, std::size_t maxCommands = 16)
       : maximumCommands(maxCommands)
       , history(std::max<std::size_t>(historySize, 1))
-      , cells(2 * history.capacity())
-      , maskWords((history.capacity() + 31) / 32)
-      , masks((2 * history.capacity() + 1) * maskWords)
+      , chains(2 * history.capacity())
+      , setWords((history.capacity() + 31) / 32)
+      , chainInputs(chains.size() * setWords)
+      , stepInputs(setWords)
   {
     commands.reserve(maximumCommands);
   }
@@ -377,15 +378,15 @@ public:
     std::size_t position = 0;
     while(position < commands.size())
     {
-      const Match match = evaluate(position, timeMs);
-      if(match.cell < 0)
+      const Completion completion = evaluate(position, timeMs);
+      if(!completion.chain.exists())
       {
         position++;
         continue;
       }
 
-      consume(match.cell);
-      if(tooSoon(match.time))
+      useInputsOf(completion.chain);
+      if(tooSoon(completion.time))
       {
         // The inputs of an ignored command are used up, so the progress of
         // the commands already evaluated may have changed.
@@ -395,18 +396,7 @@ public:
         continue;
       }
 
-      trigger = true;
-      index = static_cast<int>(position);
-      count++;
-      durationMs = static_cast<unsigned long>(match.duration);
-      speed = match.duration == 0 ? 1.0
-                                  : 1.0
-                                        - static_cast<double>(durationMs)
-                                              / static_cast<double>(windowMs);
-      progress = 1.0;
-      progressIndex = index;
-      lastTrigger = match.time;
-      intervalRunning = true;
+      fire(position, completion);
       break;
     }
 
@@ -483,33 +473,39 @@ private:
     bool ended;   ///< Ended since the last tested update.
   };
 
-  /** Occurrences that satisfy one step. */
-  struct Span
+  /** The inputs that play one step. `stepInputs` holds their positions. */
+  struct StepMatch
   {
-    int first;  ///< Oldest occurrence, -1 when the step does not match.
-    long start; ///< Time of the step, or start of the hold.
-    int held;   ///< Direction already held in `s&t`, -1 when there is none.
+    int first = -1;         ///< Oldest input, -1 when the step does not match.
+    long start = 0;         ///< Time of the step, or start of the hold.
+    int heldDirection = -1; ///< Direction already held before `s&t`, or -1.
   };
 
   /**
-   * Best way to satisfy the steps up to `step` with a last input at a given
-   * occurrence. The holds move `origin` forward by their duration, so the
-   * time from `origin` to the end is the duration of the chain without them.
-   *
-   * Each occurrence has two cells, because one input can hold a step and also
-   * be the next one: the occurrence i has the cell i for a step without hold,
-   * and the cell i + capacity for a hold.
+   * The shortest way to play the first steps of a command with a given last
+   * input (see "Matching" below).
    */
-  struct Cell
+  struct Chain
   {
-    long origin = 0;
-    long start = 0; ///< Time of the last step, or start of its hold.
-    int step = -1;  ///< -1 when there is no chain.
+    int step = -1;   ///< Position of its last step, -1 when there is no chain.
+    long start = 0;  ///< Time of the last step, or start of its hold.
+    long origin = 0; ///< Time of the first step, moved forward by the length of
+                     ///< each hold. The time since `origin` is the duration.
   };
 
-  struct Match
+  /** Names a chain by its last input, and by the kind of its last step. */
+  struct ChainId
   {
-    int cell = -1;
+    int input = -1;
+    bool hold = false;
+
+    bool exists() const { return input >= 0; }
+  };
+
+  /** A command that is complete. */
+  struct Completion
+  {
+    ChainId chain;
     long time = 0;
     long duration = 0;
   };
@@ -699,12 +695,12 @@ private:
     if(history.full())
     {
       // Drops the input that ended first, and keeps the states still held.
-      const auto oldestEnd = std::min_element(
-          history.begin(), history.end(), [](const Occurrence& a, const Occurrence& b) {
-            return a.active == b.active ? !a.active && a.end < b.end : b.active;
-          });
-      if(!oldestEnd->active)
-        history.rerase(oldestEnd);
+      auto endedFirst = history.end();
+      for(auto i = history.begin(); i != history.end(); ++i)
+        if(!i->active && (endedFirst == history.end() || i->end < endedFirst->end))
+          endedFirst = i;
+      if(endedFirst != history.end())
+        history.rerase(endedFirst);
     }
     history.push_back({id, timeMs, timeMs, active, false, true, false});
     if(!untested)
@@ -730,6 +726,21 @@ private:
     }
   }
 
+  void fire(std::size_t position, const Completion& completion)
+  {
+    trigger = true;
+    index = static_cast<int>(position);
+    count++;
+    durationMs = static_cast<unsigned long>(completion.duration);
+    speed = durationMs == 0
+                ? 1.0
+                : 1.0 - static_cast<double>(durationMs) / static_cast<double>(windowMs);
+    progress = 1.0;
+    progressIndex = index;
+    lastTrigger = completion.time;
+    intervalRunning = true;
+  }
+
   bool tooSoon(long timeMs) const
   {
     return intervalRunning && minInterval > 0
@@ -738,6 +749,34 @@ private:
   }
 
   // Matching
+  //
+  // `history` holds the inputs in the order in which they started. A chain is
+  // one way to play the first steps of a command: each step takes one input
+  // (or several, for `s&t` and for a charge that moves between diagonals) and
+  // comes at most `gapMs` after the step before.
+  //
+  // evaluate() plays a command one step at a time over the whole history, and
+  // keeps the best chain that ends at each input. For 236A and the inputs
+  // 2 3 6 5 A, the chains are:
+  //
+  //   input          2     3     6     5     A
+  //   after step 2   2     .     .     .     .
+  //   after step 3   2     23    .     .     .
+  //   after step 6   .     .     236   .     .
+  //   after step A   .     .     .     .     236A
+  //
+  // The chain "2" is still there after step 3 because a motion may skip a
+  // diagonal. Among the chains that end at the same input, the best one is the
+  // shortest, which is the one with the newest `origin`. Every later step adds
+  // the same time to all of them.
+  //
+  // An input has two chains, because it can hold a step and also play the next
+  // one. In [4]4 with a single input, the first chain is a hold.
+  //
+  // Two members carry data between these functions, so that nothing is allocated
+  // in the loop: evaluate() sets `oldest`, the first input worth looking at, and
+  // match() fills `stepInputs`, to which chainEndingAt() adds the inputs of the
+  // chain it extends.
 
   static int positionIn(const Step& step, int id)
   {
@@ -780,54 +819,31 @@ private:
            && step.size == 1 && (id == 1 || id == 3 || id == 7 || id == 9);
   }
 
-  std::uint32_t* mask(int cell) { return &masks[cell * maskWords]; }
+  // A set of inputs is an array of `setWords` words, with one bit for each
+  // position in the history.
 
-  static void mark(std::uint32_t* bits, int i) { bits[i / 32] |= 1u << (i % 32); }
+  static void insert(std::uint32_t* set, int i) { set[i / 32] |= 1u << (i % 32); }
 
-  static bool marked(const std::uint32_t* bits, int i)
+  static bool contains(const std::uint32_t* set, int i)
   {
-    return (bits[i / 32] & (1u << (i % 32))) != 0;
+    return (set[i / 32] & (1u << (i % 32))) != 0;
   }
 
-  /**
-   * True when a step whose newest input is `last` directly follows the input
-   * `from`. The inputs of the step are in `bits`, except a direction held from
-   * before.
-   */
-  bool adjacent(int from, int last, const std::uint32_t* bits, int held) const
+  std::size_t slot(ChainId id) const
   {
-    if(allowNoise)
-      return true;
-    for(int i = from + 1; i < last; i++)
-      if(i != held && history[i].symbol != neutral && !marked(bits, i))
-        return false;
-    return true;
+    return static_cast<std::size_t>(id.input) + (id.hold ? history.capacity() : 0);
   }
 
-  /**
-   * True when the step k, whose newest input is `from`, can still be followed
-   * by the next one. An input that already belongs to a next `s&t` does not
-   * count as noise.
-   */
-  bool open(const Command& command, std::size_t k, int from) const
-  {
-    if(allowNoise)
-      return true;
-    std::size_t next = k + 1;
-    while(next < command.steps.size() && optional(command, next))
-      next++;
-    const bool together
-        = next < command.steps.size() && command.steps[next].size > 1;
-    const int size = static_cast<int>(history.size());
-    for(int i = from + 1; i < size; i++)
-      if(history[i].symbol != neutral
-         && !(together && positionIn(command.steps[next], history[i].symbol) >= 0))
-        return false;
-    return true;
-  }
+  Chain& chainAt(ChainId id) { return chains[slot(id)]; }
+  const Chain& chainAt(ChainId id) const { return chains[slot(id)]; }
+
+  /** All the inputs that a chain uses. */
+  std::uint32_t* inputsOf(ChainId id) { return &chainInputs[slot(id) * setWords]; }
+
+  int newestInput() const { return static_cast<int>(history.size()) - 1; }
 
   /** Direction of the step that is held when the input `last` starts, or -1. */
-  int heldDirection(const Step& step, int last) const
+  int findHeldDirection(const Step& step, int last) const
   {
     if(step.size == 1 || isDirection(history[last].symbol))
       return -1;
@@ -837,212 +853,254 @@ private:
     return -1;
   }
 
-  /** Matches one step with `last` as its newest input, and marks the inputs in `bits`. */
-  Span match(const Step& step, int last, std::uint32_t* bits) const
+  /** Matches one step with `last` as its newest input, and fills `stepInputs`. */
+  StepMatch match(const Step& step, int last)
   {
-    const Span none{-1, 0, -1};
-    const Occurrence& newest = history[last];
-    if(newest.used)
-      return none;
+    if(history[last].used)
+      return {};
+    std::fill(stepInputs.begin(), stepInputs.end(), 0u);
+    return step.hold ? matchHold(step.symbols[0], last) : matchTogether(step, last);
+  }
 
-    if(step.hold)
+  /** Matches `[target]`. */
+  StepMatch matchHold(int target, int last)
+  {
+    if(!charges(history[last].symbol, target))
+      return {};
+    insert(stepInputs.data(), last);
+    int first = last;
+
+    // The charge of a direction goes on while the stick moves between the
+    // directions that contain it.
+    for(int i = last - 1; i >= 0 && isDirection(target); i--)
     {
-      const int target = step.symbols[0];
-      if(!charges(newest.symbol, target))
-        return none;
-      std::fill_n(bits, maskWords, 0u);
-      mark(bits, last);
-      int first = last;
-      if(isDirection(target))
-      {
-        // The charge goes on while the stick moves between directions that
-        // contain the target.
-        for(int i = last - 1; i >= 0; i--)
-        {
-          if(!isDirection(history[i].symbol))
-          {
-            if(allowNoise)
-              continue;
-            break;
-          }
-          if(!charges(history[i].symbol, target))
-            break;
-          if(history[i].used)
-            return none;
-          mark(bits, i);
-          first = i;
-        }
-      }
-      return {first, history[first].start, -1};
+      const Occurrence& input = history[i];
+      if(!isDirection(input.symbol) && allowNoise)
+        continue;
+      if(!isDirection(input.symbol) || !charges(input.symbol, target))
+        break;
+      if(input.used)
+        return {};
+      insert(stepInputs.data(), i);
+      first = i;
     }
+    return {first, history[first].start, -1};
+  }
 
-    if(positionIn(step, newest.symbol) < 0)
-      return none;
-    std::fill_n(bits, maskWords, 0u);
-    std::size_t found = 0;
+  /** Matches one symbol, or the symbols of `s&t` in any order. */
+  StepMatch matchTogether(const Step& step, int last)
+  {
+    const long time = history[last].start;
+    if(positionIn(step, history[last].symbol) < 0)
+      return {};
     std::array<bool, symbolsPerStep> seen{};
+    std::size_t found = 0;
 
-    // A direction held from before is a condition. It is marked (and used by
-    // the command) only when it was played together with the other symbols.
-    const int held = heldDirection(step, last);
+    // A direction held from before is a condition. The command uses it only
+    // when it was played together with the other symbols.
+    const int held = findHeldDirection(step, last);
     if(held >= 0)
     {
       seen[positionIn(step, history[held].symbol)] = true;
       found++;
-      if(within(newest.start - history[held].start, simultaneousMs))
-        mark(bits, held);
+      if(within(time - history[held].start, simultaneousMs))
+        insert(stepInputs.data(), held);
     }
 
-    for(int i = last; i >= 0; i--)
+    for(int i = last; i >= 0 && within(time - history[i].start, simultaneousMs); i--)
     {
       if(i == held)
         continue;
-      if(!within(newest.start - history[i].start, simultaneousMs))
-        break;
       const int position = positionIn(step, history[i].symbol);
       if(position >= 0 && !seen[position] && !history[i].used)
       {
         seen[position] = true;
-        mark(bits, i);
+        insert(stepInputs.data(), i);
         if(++found == step.size)
-          return {i, newest.start, held};
+          return {i, time, held};
       }
       else if(!allowNoise && history[i].symbol != neutral)
         break;
     }
-    return none;
+    return {};
   }
 
-  int capacity() const { return static_cast<int>(history.capacity()); }
-  bool isHold(int cell) const { return cell >= capacity(); }
-  const Occurrence& input(int cell) const { return history[cell % capacity()]; }
-
-  /** End of the step of a cell, or `timeMs` for a hold that goes past it. */
-  long endAt(int cell, long timeMs) const
+  /** End of the last step of a chain, or `timeMs` for a hold that goes past it. */
+  long endAt(ChainId id, long timeMs) const
   {
-    if(!isHold(cell))
-      return std::min(cells[cell].start, timeMs);
-    return input(cell).active ? timeMs : std::min(input(cell).end, timeMs);
+    if(!id.hold)
+      return std::min(chainAt(id).start, timeMs);
+    const Occurrence& input = history[id.input];
+    return input.active ? timeMs : std::min(input.end, timeMs);
   }
 
-  /** True when the step of a cell is complete at the time `timeMs`. */
-  bool completeAt(int cell, long timeMs) const
+  /** True when the last step of a chain is complete at the time `timeMs`. */
+  bool completeAt(ChainId id, long timeMs) const
   {
-    const long start = cells[cell].start;
-    return !isHold(cell)
+    const long start = chainAt(id).start;
+    return !id.hold
            || (timeMs >= start
-               && static_cast<unsigned long>(endAt(cell, timeMs) - start) >= chargeMs);
+               && static_cast<unsigned long>(endAt(id, timeMs) - start) >= chargeMs);
   }
 
-  /** Origin of the chain after the step of a cell, see `Cell`. */
-  long originAfter(int cell, long timeMs) const
+  /** `origin` of a chain, moved forward by the hold of its last step. */
+  long originAfter(ChainId id, long timeMs) const
   {
-    const Cell& chain = cells[cell];
-    return isHold(cell) ? chain.origin + (endAt(cell, timeMs) - chain.start)
-                        : chain.origin;
+    const Chain& chain = chainAt(id);
+    return id.hold ? chain.origin + (endAt(id, timeMs) - chain.start) : chain.origin;
+  }
+
+  /**
+   * True when no other input separates the input `from` from the step in
+   * `stepInputs`, whose newest input is `last`.
+   */
+  bool adjacent(int from, int last, const StepMatch& step) const
+  {
+    if(allowNoise)
+      return true;
+    for(int i = from + 1; i < last; i++)
+      if(i != step.heldDirection && history[i].symbol != neutral
+         && !contains(stepInputs.data(), i))
+        return false;
+    return true;
+  }
+
+  /**
+   * Newest chains that can come before the current step, one of each kind.
+   * extend() goes from the newest input to the oldest, so they only move back.
+   */
+  struct Candidates
+  {
+    int plain;
+    int hold;
+  };
+
+  /** Shortest chain that can come before a step whose newest input is `last`. */
+  ChainId previousChain(
+      const Command& command, const StepMatch& step, int last,
+      Candidates& candidates) const
+  {
+    // A direction held before the step cannot also be the previous step, so
+    // 66+A needs two presses of 6.
+    const auto usable = [&](ChainId id) {
+      const int played = chainAt(id).step;
+      return played >= 0
+             && (id.input != step.heldDirection || command.steps[played].size > 1)
+             && completeAt(id, step.start);
+    };
+
+    ChainId best;
+    for(const bool hold : {false, true})
+    {
+      int& newest = hold ? candidates.hold : candidates.plain;
+      newest = std::min(newest, step.first - 1);
+      while(newest >= oldest && !usable({newest, hold}))
+        newest--;
+
+      const ChainId id{newest, hold};
+      if(newest >= oldest && within(step.start - endAt(id, step.start), gapMs)
+         && adjacent(newest, last, step)
+         && (!best.exists()
+             || originAfter(id, step.start) > originAfter(best, step.start)))
+        best = id;
+    }
+    return best;
+  }
+
+  /**
+   * Best chain of the steps up to k whose newest input is `last`. Its inputs
+   * are in `stepInputs`.
+   */
+  Chain
+  chainEndingAt(const Command& command, std::size_t k, int last, Candidates& candidates)
+  {
+    const StepMatch step = match(command.steps[k], last);
+    if(step.first < 0)
+      return {};
+    if(k == 0)
+      return {0, step.start, step.start};
+
+    const ChainId previous = previousChain(command, step, last, candidates);
+    if(!previous.exists())
+      return {};
+    const std::uint32_t* previousInputs = inputsOf(previous);
+    for(std::size_t word = 0; word < setWords; word++)
+      stepInputs[word] |= previousInputs[word];
+    return {static_cast<int>(k), step.start, originAfter(previous, step.start)};
   }
 
   /**
    * Replaces the chains of the first k steps by those of the first k + 1. The
-   * loop goes from the newest input to the oldest, so the cells before
-   * `last` still describe the previous step. Returns false when no chain is
-   * left.
+   * loop goes from the newest input to the oldest, so the chains of the inputs
+   * before `last` still end at the previous step. Returns false when no chain
+   * is left.
    */
   bool extend(const Command& command, std::size_t k)
   {
-    const Step& step = command.steps[k];
+    const bool hold = command.steps[k].hold;
     const bool skippable = optional(command, k);
-    const int size = static_cast<int>(history.size());
-    std::uint32_t* current = mask(2 * capacity());
-
-    // Newest chains that can come before the step. The best one is always the
-    // newest, and both indices only go down.
-    int plain = size - 1;
-    int held = size - 1;
+    Candidates candidates{newestInput(), newestInput()};
     bool any = false;
 
-    for(int last = size - 1; last >= oldest; last--)
+    for(int last = newestInput(); last >= oldest; last--)
     {
-      Cell next;
-      const Span span = match(step, last, current);
-      if(span.first >= 0 && k == 0)
-      {
-        next = {span.start, span.start, 0};
-      }
-      else if(span.first >= 0)
-      {
-        // A held direction cannot be the previous step too, so 66+A needs two
-        // presses of 6.
-        const auto available = [&](int i, int cell) {
-          return cells[cell].step >= 0
-                 && (i != span.held || command.steps[cells[cell].step].size > 1);
-        };
-        plain = std::min(plain, span.first - 1);
-        while(plain >= oldest && !available(plain, plain))
-          plain--;
-        held = std::min(held, span.first - 1);
-        while(held >= oldest
-              && (!available(held, held + capacity())
-                  || !completeAt(held + capacity(), span.start)))
-          held--;
+      const Chain extended = chainEndingAt(command, k, last, candidates);
+      Chain& chain = chainAt({last, hold});
+      Chain& other = chainAt({last, !hold});
 
-        int source = -1;
-        for(const bool hold : {false, true})
-        {
-          const int candidate = hold ? held : plain;
-          const int cell = hold ? held + capacity() : plain;
-          if(candidate < oldest
-             || !within(span.start - endAt(cell, span.start), gapMs)
-             || !adjacent(candidate, last, current, span.held))
-            continue;
-          const long origin = originAfter(cell, span.start);
-          if(source < 0 || origin > next.origin)
-          {
-            source = cell;
-            next = {origin, span.start, static_cast<int>(k)};
-          }
-        }
-        if(source >= 0)
-          for(std::size_t word = 0; word < maskWords; word++)
-            current[word] |= mask(source)[word];
-      }
-
-      // The chains that skip this step stay, unless the input also gives a
-      // chain that includes it and has a shorter duration.
-      const int cell = step.hold ? last + capacity() : last;
-      const int other = step.hold ? last : last + capacity();
+      // The chains that skip this step stay, unless the same input also gives
+      // a chain that plays it and is not longer.
       if(!skippable)
-        cells[cell].step = cells[other].step = -1;
-      if(next.step >= 0 && (cells[cell].step < 0 || next.origin >= cells[cell].origin))
+        chain.step = other.step = -1;
+      if(extended.step >= 0 && (chain.step < 0 || extended.origin >= chain.origin))
       {
-        cells[cell] = next;
-        std::copy_n(current, maskWords, mask(cell));
+        chain = extended;
+        std::copy(stepInputs.begin(), stepInputs.end(), inputsOf({last, hold}));
       }
-      any = any || cells[cell].step >= 0 || cells[other].step >= 0;
+      any = any || chain.step >= 0 || other.step >= 0;
     }
     return any;
   }
 
+  /**
+   * True when the next step of the command can still follow the step k, whose
+   * newest input is `from`. An input that already belongs to a next `s&t` does
+   * not count as noise.
+   */
+  bool canGoOn(const Command& command, std::size_t k, int from) const
+  {
+    if(allowNoise)
+      return true;
+    std::size_t next = k + 1;
+    while(next < command.steps.size() && optional(command, next))
+      next++;
+    const bool together = next < command.steps.size() && command.steps[next].size > 1;
+    for(int i = from + 1; i <= newestInput(); i++)
+      if(history[i].symbol != neutral
+         && !(together && positionIn(command.steps[next], history[i].symbol) >= 0))
+        return false;
+    return true;
+  }
+
   /** Updates `progress` with the chains that end at the step k and can go on. */
-  void follow(std::size_t position, std::size_t k, long timeMs)
+  void updateProgress(std::size_t position, std::size_t k, long timeMs)
   {
     const Command& command = commands[position];
     const std::size_t steps = command.steps.size();
-    const int size = static_cast<int>(history.size());
-    for(int i = oldest; i < size; i++)
+    for(int i = oldest; i <= newestInput(); i++)
     {
-      const int cell = command.steps[k].hold ? i + capacity() : i;
-      if(cells[cell].step != static_cast<int>(k))
+      const ChainId id{i, command.steps[k].hold};
+      if(chainAt(id).step != static_cast<int>(k))
         continue;
       // A hold that is not long enough yet keeps the previous steps alive.
-      const bool complete = completeAt(cell, timeMs);
+      const bool complete = completeAt(id, timeMs);
       if(!complete && !history[i].active)
         continue;
       const std::size_t done = complete ? k + 1 : k;
-      const long end = endAt(cell, timeMs);
+      const long end = endAt(id, timeMs);
       const double part = static_cast<double>(done) / static_cast<double>(steps);
       if(done < steps && part > progress && within(timeMs - end, gapMs)
-         && within(end - originAfter(cell, timeMs), windowMs) && open(command, k, i))
+         && within(end - originAfter(id, timeMs), windowMs) && canGoOn(command, k, i))
       {
         progress = part;
         progressIndex = static_cast<int>(position);
@@ -1050,54 +1108,58 @@ private:
     }
   }
 
+  /** First input that can take part in a command that is completed or in progress. */
+  int firstUsefulInput(const Command& command, long timeMs) const
+  {
+    // A hold can be as old as the history.
+    if(command.hasHold)
+      return 0;
+    const long reference = untested ? std::min(firstUntested, timeMs) : timeMs;
+    const double reach = static_cast<double>(windowMs) + static_cast<double>(gapMs);
+    int first = newestInput() + 1;
+    while(first > 0 && static_cast<double>(reference - history[first - 1].start) <= reach)
+      first--;
+    return first;
+  }
+
   /** Tests one command, and returns the oldest untested input that completes it. */
-  Match evaluate(std::size_t position, long timeMs)
+  Completion evaluate(std::size_t position, long timeMs)
   {
     const Command& command = commands[position];
     if(!untested && !command.hasHold && !within(timeMs - lastInput, gapMs))
       return {};
 
-    // Without a hold, older inputs cannot take part in a command that is
-    // completed or still in progress.
-    const int size = static_cast<int>(history.size());
-    oldest = 0;
-    if(!command.hasHold)
-    {
-      const long reference = untested ? std::min(firstUntested, timeMs) : timeMs;
-      const double reach = static_cast<double>(windowMs) + static_cast<double>(gapMs);
-      oldest = size;
-      while(oldest > 0
-            && static_cast<double>(reference - history[oldest - 1].start) <= reach)
-        oldest--;
-    }
-
+    oldest = firstUsefulInput(command, timeMs);
     for(std::size_t k = 0; k < command.steps.size(); k++)
     {
       if(!extend(command, k))
         return {};
-      follow(position, k, timeMs);
+      updateProgress(position, k, timeMs);
     }
 
     const bool hold = command.steps.back().hold;
-    for(int i = oldest; i < size; i++)
+    for(int i = oldest; i <= newestInput(); i++)
     {
-      const int cell = hold ? i + capacity() : i;
+      // A hold completes while it lasts or when it ends, and any other step
+      // when it starts.
       const Occurrence& last = history[i];
-      if(cells[cell].step < 0 || !completeAt(cell, timeMs)
-         || !(hold ? last.active || last.ended : last.started))
+      const bool justPlayed = hold ? last.active || last.ended : last.started;
+      const ChainId id{i, hold};
+      if(!justPlayed || chainAt(id).step < 0 || !completeAt(id, timeMs))
         continue;
-      const long end = endAt(cell, timeMs);
-      const long duration = end - originAfter(cell, timeMs);
+      const long end = endAt(id, timeMs);
+      const long duration = end - originAfter(id, timeMs);
       if(within(duration, windowMs))
-        return {cell, end, duration};
+        return {id, end, duration};
     }
     return {};
   }
 
-  void consume(int cell)
+  void useInputsOf(ChainId id)
   {
-    for(std::size_t i = 0; i < history.size(); i++)
-      if(marked(mask(cell), static_cast<int>(i)))
+    const std::uint32_t* inputs = inputsOf(id);
+    for(int i = 0; i <= newestInput(); i++)
+      if(contains(inputs, i))
         history[i].used = true;
   }
 
@@ -1107,19 +1169,20 @@ private:
 
   boost::circular_buffer<Occurrence> history; ///< Oldest input first.
   int currentDirection = 0;
-  bool untested = false;
-  bool intervalRunning = false;
+  long lastInput = 0; ///< Time of the last start or end of an input.
   long lastTime = std::numeric_limits<long>::min();
-  long lastInput = 0;
-  long firstUntested = 0;
-  long lastTrigger = 0;
 
-  // Working memory of evaluate(), two cells per input of the history from
-  // `oldest` on, and one mask per cell. The last mask belongs to the step being
-  // matched.
-  int oldest = 0;
-  std::vector<Cell> cells;
-  std::size_t maskWords;
-  std::vector<std::uint32_t> masks;
+  bool untested = false;  ///< An input started or ended since the last update without a trigger.
+  long firstUntested = 0; ///< Time of the first of these inputs.
+
+  long lastTrigger = 0;
+  bool intervalRunning = false; ///< `minInterval` counts from `lastTrigger`.
+
+  // Working memory of evaluate(), allocated once.
+  int oldest = 0;                         ///< First input that evaluate() looks at.
+  std::vector<Chain> chains;              ///< Two for each input, see slot().
+  std::size_t setWords;                   ///< Length of a set of inputs.
+  std::vector<std::uint32_t> chainInputs; ///< One set for each chain.
+  std::vector<std::uint32_t> stepInputs;  ///< Inputs of the step being matched.
 };
 }
