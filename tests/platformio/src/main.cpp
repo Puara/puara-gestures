@@ -159,54 +159,40 @@ static void testSmooth() {
   logResult(ok, name);
 }
 
-static void testRollDescriptor() {
-  const char* name = "Roll descriptor embedded sample";
-  struct Sample { double timestamp, ax, ay, az, gx, gy, gz, mx, my, mz, expected; };
-  const Sample samples[] = {
-    {1.4e-05, -0.0219727, -0.0134277, 0.992676, 7.01904, 3.17383, -2.01416, -0.856567, 0.672119, 1.00867, 1.71506e-06},
-    {0.059329, -0.0234375, -0.0114746, 0.989014, 7.56836, 3.2959, -1.89209, -0.858154, 0.668823, 1.01111, 0.0214476},
-    {0.049012, -0.0197754, -0.0151367, 0.994385, 7.69043, 3.2959, -2.0752, -0.853516, 0.669556, 1.01416, 0.0414739}
-  };
-
-  puara_gestures::Roll test;
-  bool ok = true;
-
-  for (auto const& s : samples) {
-    puara_gestures::Coord3D accl{s.ax, s.ay, s.az};
-    puara_gestures::Coord3D gyro{s.gx, s.gy, s.gz};
-    puara_gestures::Coord3D mag{s.mx, s.my, s.mz};
-    double measured = test.roll(accl, gyro, mag, s.timestamp);
-    double diff = std::fabs(measured - s.expected);
-    ok &= std::isfinite(measured);
-    ok &= diff < 0.35;
+// Rocks a device about one axis, 40 degrees each way, and returns the largest
+// difference between `measure(accel, gyro, period)` and the real angle.
+template <typename Measure>
+static double worstRockingError(bool aboutX, Measure measure) {
+  const double period = 0.01;
+  double worst = 0.0;
+  for (int i = 0; i < 300; ++i) {
+    const double t = i * period;
+    const double angle = 0.7 * std::sin(3.0 * t);
+    const double rate = 0.7 * 3.0 * std::cos(3.0 * t) * RAD_TO_DEG;
+    puara_gestures::Coord3D accl{0.0, 0.0, std::cos(angle)};
+    puara_gestures::Coord3D gyro{0.0, 0.0, 0.0};
+    (aboutX ? accl.y : accl.x) = (aboutX ? 1.0 : -1.0) * std::sin(angle);
+    (aboutX ? gyro.x : gyro.y) = rate;
+    const double expected = aboutX ? HALF_PI - angle : -angle;
+    worst = std::max(worst, std::fabs(measure(accl, gyro, period) - expected));
   }
+  return worst;
+}
 
-  logResult(ok, name);
+static void testRollDescriptor() {
+  puara_gestures::Roll roll;
+  const double worst = worstRockingError(true, [&](const auto& accl, const auto& gyro, double period) {
+    return roll.roll(accl, gyro, period);
+  });
+  logResult(worst < 0.02, "Roll follows a rocking device");
 }
 
 static void testTiltDescriptor() {
-  const char* name = "Tilt descriptor embedded sample";
-  struct Sample { double timestamp, ax, ay, az, gx, gy, gz, mx, my, mz, expected; };
-  const Sample samples[] = {
-    {1.4e-05, 0.0400391, -0.512451, 0.842529, 6.16455, 2.99072, -0.12207, 0.581909, 0.17627, -0.458496, 4.68283e-08},
-    {0.033594, 0.0383301, -0.506103, 0.843994, 5.92041, 3.54004, -0.305176, 0.584961, 0.170654, -0.455688, 0.029345},
-    {0.020996, 0.0395508, -0.505127, 0.841797, 5.00488, 3.66211, -0.0610352, 0.582642, 0.169678, -0.46228, 0.0572487}
-  };
-
-  puara_gestures::Tilt test;
-  bool ok = true;
-
-  for (auto const& s : samples) {
-    puara_gestures::Coord3D accl{s.ax, s.ay, s.az};
-    puara_gestures::Coord3D gyro{s.gx, s.gy, s.gz};
-    puara_gestures::Coord3D mag{s.mx, s.my, s.mz};
-    double measured = test.tilt(accl, gyro, mag, s.timestamp);
-    double diff = std::fabs(measured - s.expected);
-    ok &= std::isfinite(measured);
-    ok &= diff < 0.35;
-  }
-
-  logResult(ok, name);
+  puara_gestures::Tilt tilt;
+  const double worst = worstRockingError(false, [&](const auto& accl, const auto& gyro, double period) {
+    return tilt.tilt(accl, gyro, period);
+  });
+  logResult(worst < 0.02, "Tilt follows a rocking device");
 }
 
 static void testSimpleTiltRollDescriptor() {

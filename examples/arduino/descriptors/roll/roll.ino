@@ -1,7 +1,6 @@
 // Puara Gestures - Roll example
-// Estimates roll (rotation about the X axis) from 9DoF IMU data with
-// puara_gestures::Roll, which runs a sensor fusion filter on accelerometer,
-// gyroscope and magnetometer readings.
+// Estimates roll (rotation about the X axis) with puara_gestures::Roll, which
+// runs a sensor fusion filter on accelerometer and gyroscope readings.
 //
 // roll() returns radians in [-PI, PI]. It reads 0 when the Y axis points up
 // and PI/2 when the Z axis points up (device lying flat).
@@ -13,8 +12,8 @@
 //
 // Sensor units (the same as the Tilt example):
 //   - Accelerometer : G's            (1 G = 9.81 m/s2, flat device = ~1 G on Z)
-//   - Gyroscope     : degrees/second
-//   - Magnetometer  : Gauss
+//   - Gyroscope     : degrees/second, positive for counterclockwise turns
+//                     seen from the tip of the axis
 //
 // Open the Arduino Serial Plotter to see the outputs as live curves.
 
@@ -23,28 +22,24 @@
 #include <puara-gestures.h>
 
 puara_gestures::Roll roll;
-puara_gestures::Imu9Axis imu;
+puara_gestures::Imu6Axis imu;
 
 unsigned long lastTime = 0;
 
 // Placeholder: replace with your IMU reads.
 // Here the device lies flat and rocks about its X axis, 60 degrees each way.
-void readImu(puara_gestures::Imu9Axis& data) {
+void readImu(puara_gestures::Imu6Axis& data) {
   const double t = millis() / 1000.0;
-  const double angle = HALF_PI + (PI / 3.0) * sin(0.8 * t);  // radians
-  const double rate  = (PI / 3.0) * 0.8 * cos(0.8 * t);      // radians/second
+  const double angle = (PI / 3.0) * sin(0.8 * t);        // turn about X, radians
+  const double rate  = (PI / 3.0) * 0.8 * cos(0.8 * t);  // radians/second
 
   data.accl.x = 0.0;
-  data.accl.y = cos(angle);  // e.g. sensor.getAccelY(), in G's
-  data.accl.z = sin(angle);
+  data.accl.y = sin(angle);  // e.g. sensor.getAccelY(), in G's
+  data.accl.z = cos(angle);
 
   data.gyro.x = rate * RAD_TO_DEG;  // e.g. sensor.getGyroX(), in degrees/second
   data.gyro.y = 0.0;
   data.gyro.z = 0.0;
-
-  data.magn.x = 0.25;               // e.g. sensor.getMagX(), in Gauss
-  data.magn.y = -0.4 * cos(angle);
-  data.magn.z = -0.4 * sin(angle);
 }
 
 void setup() {
@@ -64,7 +59,7 @@ void loop() {
 
   readImu(imu);
 
-  double rollValue = roll.roll(imu.accl, imu.gyro, imu.magn, period_sec);
+  double rollValue = roll.roll(imu.accl, imu.gyro, period_sec);
 
   Serial.print(rollValue);               Serial.print(",");
   Serial.print(roll.smooth(rollValue));  Serial.print(",");

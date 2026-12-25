@@ -54,7 +54,6 @@ add_executable(test_descriptors
  descriptors/ribbon.cpp
  descriptors/sweep.cpp
  descriptors/pointer.cpp
- ../3rdparty/IMU_Sensor_Fusion/imu_orientation.cpp
 )
 target_compile_features(test_descriptors PRIVATE cxx_std_20)
 target_link_libraries(test_descriptors PRIVATE Catch2::Catch2WithMain)

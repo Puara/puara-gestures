@@ -1,6 +1,5 @@
-// Links against puara::gestures and touches each kind of dependency:
-// the compiled IMU filter (Tilt), Boost (CircularBuffer, Unwrap) and a
-// header-only descriptor (Pointer).
+// Uses puara::gestures the way another project would: two descriptors (Tilt
+// and Pointer), and two utilities that need Boost (CircularBuffer, Unwrap).
 #include <puara/gestures.h>
 
 #include <cmath>
@@ -11,7 +10,7 @@ int main()
   using namespace puara_gestures;
 
   Tilt tilt;
-  const double t = tilt.tilt({0.0, 0.0, 1.0}, {0.0, 0.0, 0.0}, {0.3, 0.0, 0.5}, 0.01);
+  const double t = tilt.tilt({0.0, 0.0, 1.0}, {0.0, 0.0, 0.0}, 0.01);
 
   utils::CircularBuffer<double> buffer;
   buffer.add(1.0);

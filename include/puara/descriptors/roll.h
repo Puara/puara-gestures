@@ -1,6 +1,6 @@
 /**
 * @file roll.h
-* @brief Measure roll gestures using 3DoF data from accelerometer, gyroscope, and magnetometer.
+* @brief Roll angle of a device, from its accelerometer and gyroscope.
 * @see https://github.com/Puara/puara-gestures
 * @author Société des Arts Technologiques (SAT) - https://sat.qc.ca
 * @author Input Devices and Music Interaction Laboratory (IDMIL) - https://www.idmil.org
@@ -9,21 +9,29 @@
 */
 #pragma once
 
-#include <cmath>
-#include "IMU_Sensor_Fusion/imu_orientation.h"
 #include <puara/structs.h>
 #include <puara/utils.h>
 
+#include <cmath>
 
 namespace puara_gestures
 {
 
 /**
  * @class Roll
- * @brief Measure roll gestures using 3DoF data from accelerometer, gyroscope, and magnetometer.
+ * @brief Roll angle of a device, from its accelerometer and gyroscope.
  *
- * @details This class wraps an IMU orientation filter and provides optional unwrap,
- * smoothing, and wrapping helpers for roll values.
+ * @details Roll is the angle between the device's Y axis and up, measured
+ * around its X axis: 0 with Y up, PI/2 with Z up (lying flat), and
+ * -PI/2 with Z down. A turn that follows the right-hand rule about X lowers it.
+ * At rest, @ref Tilt_Roll gives the same angle.
+ *
+ * A @ref MahonyQuaternionFilter follows fast turns with the gyroscope and
+ * corrects it with the accelerometer, so accelerations of the hand move the
+ * angle much less than with an accelerometer alone. @ref OrientationFilter
+ * describes the axes the sensors have to use.
+ *
+ * The class also has helpers that unwrap, smooth and wrap the angle.
  *
  * Example:
  * @code{.cpp}
@@ -31,10 +39,9 @@ namespace puara_gestures
  *
  * puara_gestures::Coord3D accel{0.0, 0.0, 1.0};
  * puara_gestures::Coord3D gyro{0.0, 0.0, 0.0};
- * puara_gestures::Coord3D mag{0.3, 0.0, 0.5};
  * puara_gestures::Roll roll;
  *
- * double value = roll.roll(accel, gyro, mag, 0.01);
+ * double value = roll.roll(accel, gyro, 0.01);
  * double smoothValue = roll.smooth(value);
  * @endcode
  *
@@ -44,10 +51,10 @@ class Roll
 {
 public:
   /**
-   * @brief IMU_Sensor_Fusion filter that `roll()` feeds. Its `quaternion` and
-   * `euler` members hold the whole orientation after each call.
+   * @brief Filter that `roll()` feeds. `orientation.quaternion` holds the whole
+   * orientation, with a heading that drifts.
    */
-  IMU_Orientation orientation;
+  MahonyQuaternionFilter orientation{1.0, 0.1};
   /** @brief Removes the jumps of the roll angle, used by `unwrap()` (range [-PI, PI] by default). */
   utils::Unwrap unwrapper;
   /** @brief Moving average used by `smooth()` (50 samples by default). */
@@ -110,19 +117,29 @@ public:
   /**
    * @brief Calculate the current roll angle from IMU data.
    *
-   * @param accel Accelerometer values in Gs.
+   * The first sample, and the first one after a pause of more than 0.25
+   * seconds, set the angle from the accelerometer.
+   * @param accel Accelerometer values, in any unit.
    * @param gyro Gyroscope values in degrees per second.
-   * @param mag Magnetometer values in Gauss.
    * @param period_sec Time since the previous sample in seconds.
-   * @return Roll angle in radians, normally in the range [-PI, PI].
+   * @return Roll angle in radians, in the range [-PI, PI].
    */
-  double roll(Coord3D accel, Coord3D gyro, Coord3D mag, double period_sec)
+  double roll(Coord3D accel, Coord3D gyro, double period_sec)
   {
-    orientation.setAccelerometerValues(accel.x, accel.y, accel.z);
-    orientation.setGyroscopeDegreeValues(gyro.x, gyro.y, gyro.z, period_sec);
-    orientation.setMagnetometerValues(mag.x, mag.y, mag.z);
-    orientation.update(0.01);
-    return orientation.euler.roll;
+    orientation.startOrUpdate({accel, gyro, {}}, period_sec, true);
+    const Coord3D up = orientation.up();
+    return std::atan2(up.z, up.y);
+  }
+
+  /**
+   * @brief Same as `roll(accel, gyro, period_sec)`, for code that also passes
+   * the magnetometer.
+   *
+   * Gravity alone decides the roll, so the magnetometer reading is not used.
+   */
+  double roll(Coord3D accel, Coord3D gyro, Coord3D /*mag*/, double period_sec)
+  {
+    return roll(accel, gyro, period_sec);
   }
 
   /**
@@ -168,5 +185,16 @@ public:
    * After this call, the smoother starts fresh without previously accumulated values.
    */
   void clear_smooth() { smoother.clear(); }
+
+  /**
+   * @brief Forget the orientation, the unwrapping and the smoothing history.
+   * The next sample sets the angle again.
+   */
+  void reset()
+  {
+    orientation.reset();
+    clear_unwrap();
+    clear_smooth();
+  }
 };
 }

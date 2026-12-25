@@ -27,13 +27,13 @@ void setup() {
 }
 
 void loop() {
-  float t = millis() / 1000.0;  // elapsed time in seconds
-
-  // Simulate a device rocking back and forth
-  // Replace these three lines with your real IMU sensor readings
-  imu.gyro = {sin(t) * 0.5, sin(t * 0.7) * 0.3, 0.0};  // angular velocity (rad/s)
-  imu.accl = {sin(t) * 2.0, sin(t * 0.7) * 1.5, 9.81};  // accelerometer (m/s²)
-  imu.magn = {0.3, 0.0, 0.5};                            // magnetometer (static)
+  // Simulate a device that lies flat and rocks about its X axis, 35 degrees
+  // each way. Replace these lines with your real IMU sensor readings.
+  const double t = millis() / 1000.0;           // elapsed time in seconds
+  const double angle = 0.6 * sin(t);            // radians
+  imu.gyro = {0.6 * cos(t), 0.0, 0.0};          // angular velocity (rad/s)
+  imu.accl = {0.0, 9.81 * sin(angle), 9.81 * cos(angle)};  // accelerometer (m/s2)
+  imu.magn = {0.3, -0.5 * sin(angle), -0.5 * cos(angle)};  // magnetometer (Gauss)
 
   if (filter.update(imu, false)) {
     // Euler angles: intuitive roll/pitch/yaw in degrees
