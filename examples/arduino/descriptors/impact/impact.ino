@@ -5,7 +5,9 @@
 // Feed it a positive magnitude that spikes on a hit (accelerometer
 // magnitude, a piezo reading, contact energy). Each spike fires `strike`
 // once and reports the peak as `intensity` - like a drum pad turning a
-// physical hit into a note-on with velocity.
+// physical hit into a note-on with velocity. The peak comes a few
+// milliseconds after `strike`, so a note that needs it has to wait (see
+// "Reading the strength of a gesture" in docs/examples.md).
 //
 // Two usage patterns are available:
 //   - Tied mode   : the Impact reads its input from an external variable automatically
@@ -46,7 +48,7 @@ void loop() {
   // impact.update(analogRead(PIEZO_PIN) / 100.0);
 
   // strike    : true for one loop when a new hit is detected
-  // intensity : peak magnitude of the current/last hit (its velocity)
+  // intensity : largest magnitude so far in this hit, or peak of the last one
   Serial.print(magnitude);         Serial.print(",");
   Serial.print(impact.strike);     Serial.print(",");
   Serial.println(impact.intensity);

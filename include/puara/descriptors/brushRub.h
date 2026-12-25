@@ -32,6 +32,9 @@ namespace puara_gestures
  * and handles tied input values, while the derived classes define how
  * movement is converted into a brush or rub feature.
  *
+ * The features expect a position between 0 and 1. A step larger than 1 between
+ * two updates counts as no movement, so scale a sensor that reads 0 to 1023.
+ *
  * @note
  * This class is not intended to be used directly by most library users.
  * See `Brush` and `Rub` later in this file for the public touch feature API.
@@ -112,7 +115,7 @@ public:
    * @brief Updates the feature using the tied value.
    * Ensures that the tied value is not null and synchronizes the tied
    * value with the feature's updated value.
-   * @return True if the update was successful; false if `tied_value` is null.
+   * @return True if the update was successful, false if `tied_value` is null.
    */
   bool update()
   {

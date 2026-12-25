@@ -34,7 +34,7 @@ elevation
               ^ up         ^ down        time
 ```
 
-While a sweep lasts, `current_value()` returns the change with its sign, and `intensity` keeps the largest change. When the signal stops moving, the change stays in the window for `windowMs` and then falls to 0. `current_value()` returns to 0 at that point.
+While a sweep lasts, `current_value()` returns the change with its sign, and `intensity` keeps the largest change. Both are close to `threshold` when `trigger` is true, and they grow until the movement ends. When the signal stops moving, the change stays in the window for `windowMs` and then falls to 0. `current_value()` returns to 0 at that point.
 
 The window and the threshold give the slowest movement that counts. With `threshold = 54` and `windowMs = 600`, the signal has to move at more than 90 units per second for long enough to cover 54 units.
 
@@ -82,7 +82,7 @@ drop.watch = puara_gestures::Sweep::Down;
 
 drop.update(elevation);     // or drop.update(elevation, timeMs)
 if(drop.trigger)
-  startSection(drop.intensity);
+  startSection();
 ```
 
 - **`threshold`**: record the gesture, then record the movements that must not trigger it, and choose a value between the two sizes.

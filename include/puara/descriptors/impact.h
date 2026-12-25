@@ -22,8 +22,8 @@ namespace puara_gestures
    * intensity from a positive magnitude signal.
    *
    * @details
-   * Feed `Impact` a positive magnitude that spikes on a hit — accelerometer
-   * magnitude, a piezo reading, the energy of a contact sensor — and it
+   * Feed `Impact` a positive magnitude that spikes on a hit (accelerometer
+   * magnitude, a piezo reading, the energy of a contact sensor), and it
    * turns each spike into a single trigger plus a strength value, the way a
    * drum pad turns a physical hit into a note-on with velocity. It is the
    * percussive counterpart to @ref Jab. Impact reads a positive magnitude,
@@ -32,13 +32,17 @@ namespace puara_gestures
    *
    * Detection is edge + hysteresis based, so one hit produces exactly one
    * `strike`:
-   *   - a strike fires the moment the input rises to `threshold` (low
-   *     latency, on the onset — not on release);
-   *   - `intensity` holds the peak magnitude reached during that hit;
+   *   - a strike fires the moment the input rises to `threshold`
+   *   - `intensity` follows the hit up to its peak, and keeps that value until
+   *     the next one
    *   - the detector re-arms only after the input falls back below
    *     `releaseThreshold` (hysteresis prevents a single messy hit from
    *     re-triggering), and after `minInterval` ms have passed if set
-   *     (a refractory window that debounces bounce/ringing).
+   *     (a refractory window that debounces bounce/ringing)
+   *
+   * The input is still rising when `strike` is true, so `intensity` is only a
+   * little above `threshold` on that update. Read it a few milliseconds later
+   * when the strength matters (docs/examples.md shows how).
    *
    * Set `minInterval` to 0 to debounce purely by hysteresis (fully
    * deterministic, no timing). Otherwise timing uses the library monotonic
@@ -61,7 +65,7 @@ namespace puara_gestures
    *   accel_mag = readAccelerationMagnitude();
    *   impact.update(); // Reads from tied accel_mag automatically
    *   if (impact.strike) {
-   *     triggerNote(impact.intensity); // one note-on per hit, with velocity
+   *     triggerNote(); // one note-on per hit
    *   }
    * }
    * @endcode
@@ -106,14 +110,17 @@ public:
   double threshold = 1.0;
   /** @brief Magnitude the input must fall below before another strike can fire. */
   double releaseThreshold = 0.5;
-  /** @brief Minimum time between strikes in ms (refractory); 0 = hysteresis only. */
+  /** @brief Minimum time between strikes in ms (refractory, 0 = hysteresis only). */
   unsigned long minInterval = 0;
 
   // --- Outputs -------------------------------------------------------------
 
   /** @brief True for exactly one update() call when a strike is detected. */
   bool strike = false;
-  /** @brief Peak magnitude reached during the current/last strike (its "velocity"). */
+  /**
+   * @brief Largest magnitude reached so far in the current strike, or the peak
+   * of the last one.
+   */
   double intensity = 0.0;
   /** @brief Total number of strikes detected since construction/reset. */
   unsigned int count = 0;
@@ -176,7 +183,7 @@ public:
 
   /**
    * @brief Update the detector from a `Coord1D` input.
-   * @param reading Input coordinate; its `x` component is used.
+   * @param reading Input coordinate, whose `x` component is used.
    * @return The current `intensity`.
    */
   double update(Coord1D reading) { return Impact::update(reading.x); }
@@ -185,7 +192,7 @@ public:
    * @brief Update the detector from the tied external input value.
    *
    * This overload reads the latest input from `tied_data` and processes it.
-   * @return 1 when update succeeds; 0 if no tied input is available.
+   * @return 1 when update succeeds, 0 if no tied input is available.
    */
   int update()
   {

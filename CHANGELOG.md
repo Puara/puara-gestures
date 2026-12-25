@@ -48,6 +48,15 @@ What to change in your code:
 - `MadgwickQuaternionFilter`: one term of the magnetometer correction used the wrong axis. The orientation of a device both tilted and turned settled several degrees away (up to 12 degrees over 300 simulated poses, 0.1 degree now). The accelerometer and gyroscope mode was correct.
 - The Madgwick and Mahony filters no longer declare unused variables, and the library compiles without a warning with `-Wall -Wextra`.
 
+### Documentation
+
+- The README is shorter. It starts with a table that helps choose a descriptor, explains the installation in the Arduino IDE, in PlatformIO and with CMake, and lists the conventions that the descriptors share (such as which `update()` takes milliseconds and which takes seconds). The examples of each descriptor moved to `docs/examples.md`.
+- `Impact`, `Jab` and `Sweep`: the documentation and the examples read `intensity` when the gesture triggers, before it reaches its peak. They now say so, and `docs/examples.md` shows how to wait for the peak.
+- `docs/pointer.md`: how to use `Pointer` with the orientation filters, tested on simulated readings.
+- The library declares `boost-embedded-190` as a dependency, so the Arduino IDE offers to install it.
+- The README is the first page of the Doxygen site, which was empty.
+- Corrections in the examples of `Button`, `Freefall`, `Stillness`, `Pointer` and `Jab2D`, and in the comments of `Rhythm`, `Tilt_Roll`, `Shake` and `BrushRubDetector`.
+
 ## 1.2.0
 
 This release adds the `Combo` and `Sweep` descriptors and the `Numpad` utility, fixes two bugs in `Button`, and adds missing comments, examples, and README entries.
@@ -90,7 +99,7 @@ This release fixes the direction of `Spin` with clang 19 and the build of the Do
 
 ## 1.1.0
 
-This release adds 13 descriptors and 6 utility classes, reports each `Jab` as an event, and fixes bugs in `LeakyIntegrator`, `Spherical`, `Brush`, `RollingMinMax`, and the orientation filter that `Roll` and `Tilt` use. Each new class comes with host tests and an Arduino example.
+This release adds 13 descriptors and 6 utility classes, reports each `Jab` as an event, and fixes bugs in `LeakyIntegrator`, `Spherical`, `Brush`, `RollingMinMax`, and the orientation filter that `Roll` and `Tilt` use. The new classes come with host tests, and most of them with an Arduino example.
 
 ### Breaking changes
 
@@ -144,7 +153,7 @@ Projects that need the earlier behaviour can stay on v0.2.0, or on commit `30eaf
 #### Build, examples, and documentation
 
 - A root `CMakeLists.txt` with the `puara::gestures` target, and options to use the bundled or an existing Boost and Eigen (#142, #76). CI builds `tests/cmake-consumer` against it with both Boost settings.
-- Arduino examples for every new class, and for `BrushRubDetector`, `Roll`, `Shake`, `Tilt_Roll`, and `TouchArrayGestureDetector` (#144, #96, #99, #100, #101, #103).
+- Arduino examples for the new classes (except `Spin3D` and `PointerPlane`), and for `BrushRubDetector`, `Roll`, `Shake`, `Tilt_Roll`, and `TouchArrayGestureDetector` (#144, #96, #99, #100, #101, #103).
 - A README section for each new class.
 
 ### Changed

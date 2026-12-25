@@ -31,15 +31,12 @@ namespace puara_gestures
    * }
    *
    * void loop() {
-   *   button_data = digitalRead(BUTTON_PIN);
+   *   button_data = 1 - digitalRead(BUTTON_PIN); // the pin reads 0 when pressed
    *   button.update(); // Reads from tied button_data automatically
    *
-   *   Serial.print("tap: %u ", button.tap);
-   *   Serial.print("doubleTap: %u ", button.doubleTap);
-   *   Serial.print("tripleTap: %u ", button.tripleTap);
-   *   Serial.print("hold: %u ", button.hold);
-   *   Serial.print("pressTime: %u ", button.pressTime);
-   *   Serial.print("count: %u\n", button.count);
+   *   if (button.tap)       { playNote(); }
+   *   if (button.doubleTap) { nextSound(); }
+   *   if (button.hold)      { stopSound(); }
    * }
    * @endcode
    *
@@ -188,7 +185,7 @@ public:
    * @brief Update the button from the tied external input value.
    *
    * This overload reads the latest input from `tied_data` and processes it.
-   * @return 1 when update succeeds; 0 if no tied input is available.
+   * @return 1 when update succeeds, 0 if no tied input is available.
    */
   int update()
   {

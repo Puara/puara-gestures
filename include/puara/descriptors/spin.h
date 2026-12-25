@@ -26,13 +26,13 @@ namespace puara_gestures
    * axis) into higher-level rotation features: the signed speed, the total
    * angle swept since the last reset, how many full turns that is, and the
    * current direction. Where @ref Tilt and @ref Roll report a static pose,
-   * `Spin` reports *motion about an axis* — useful for twist/crank/knob-style
-   * control, spin-to-scrub, or counting revolutions of a hand-held object.
+   * `Spin` reports *motion about an axis*, which suits twist, crank and knob
+   * controls, spin-to-scrub, or counting the revolutions of a hand-held object.
    *
    * The angle is obtained by integrating the rate over time, so the value is
    * expressed in whatever unit the input uses. `revolution` says how many of
-   * those units make one full turn (default 360 for degrees/second input;
-   * set it to 2*pi for radians/second), which drives `revolutions` and the
+   * those units make one full turn (360 by default, for degrees/second. Set
+   * it to 2*pi for radians/second), which drives `revolutions` and the
    * integer `turns` count. `deadzone` suppresses small rates as noise so a
    * resting device does not slowly drift its angle.
    *
@@ -142,14 +142,14 @@ public:
 
   /**
    * @brief Update from a `Coord1D` input.
-   * @param reading Input coordinate; its `x` component is used as the rate.
+   * @param reading Input coordinate, whose `x` component is used as the rate.
    * @return The updated signed velocity.
    */
   double update(Coord1D reading) { return Spin::update(reading.x); }
 
   /**
    * @brief Update from the tied external rate value.
-   * @return 1 when update succeeds; 0 if no tied input is available.
+   * @return 1 when update succeeds, 0 if no tied input is available.
    */
   int update()
   {
@@ -323,7 +323,7 @@ public:
 
   /**
    * @brief Update from the tied external `Coord3D`, timing with the clock.
-   * @return 1 when update succeeds; 0 if no tied input is available.
+   * @return 1 when update succeeds, 0 if no tied input is available.
    */
   int update()
   {

@@ -122,7 +122,7 @@ public:
 
   /**
    * @brief Update the envelope from a `Coord1D` input.
-   * @param reading Input coordinate; its `x` component is used.
+   * @param reading Input coordinate, whose `x` component is used.
    * @return The updated envelope value.
    */
   double update(Coord1D reading) { return Envelope::update(reading.x); }
@@ -131,7 +131,7 @@ public:
    * @brief Update the envelope from the tied external input value.
    *
    * This overload reads the latest input from `tied_data` and processes it.
-   * @return 1 when update succeeds; 0 if no tied input is available.
+   * @return 1 when update succeeds, 0 if no tied input is available.
    */
   int update()
   {

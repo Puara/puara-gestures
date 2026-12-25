@@ -6,21 +6,21 @@ This project is part of the Puara Framework and showcases the integration of `pu
 
 This example project has 3 main components:
 - A Wokwi `diagram.json` containing a simple circuit simulation consisting of a ILI9341 touch screen and a TinyPico ESP32 development board.
-- A simple `main.cpp` which mainly initiates and update a `TinyTouch` object.
-- A `TinyTouch` class, which is closely tied to the Wokwi `diagram.json`, and displays rectangles on a screen to simulate a touch array. As the screen is touched, `TinyTouch` updates its `TouchArrayGestureDetector` class member (which is part of the `puara-gesture` namespace), which calculates brush and rub gestures. The resulting total `brush` and `rub` values are printed to the terminal.
+- A simple `main.cpp` which mainly creates and updates a `TinyTouch` object.
+- A `TinyTouch` class, which is closely tied to the Wokwi `diagram.json`, and displays rectangles on a screen to simulate a touch array. As the screen is touched, `TinyTouch` updates its `TouchArrayGestureDetector` class member (which is part of the `puara_gestures` namespace), which calculates brush and rub gestures. The resulting total `brush` and `rub` values are printed to the terminal.
 
 ## Running the Project Using Wokwi in Visual Studio Code
 
 1. Install [Visual Studio Code](https://code.visualstudio.com/), as well as the [PlatformIO](https://platformio.org/install/ide?install=vscode) and [Wokwi](https://docs.wokwi.com/vscode/getting-started) VS Code extensions. As part of the process you'll need to create a free [Wokwi](https://wokwi.com/) online account.
 
-2. Clone this repository and open the `exampleProjects/touch` directory in Visual Studio Code.
+2. Clone this repository and open the `examples/touch` directory in Visual Studio Code.
 
     ```sh
-    git clone https://github.com/Puara/puara-gestures.git
-    code puara-gestures/exampleProjects/touch
+    git clone --recursive https://github.com/Puara/puara-gestures.git
+    code puara-gestures/examples/touch
     ```
 
-    Once you open the `touch` directory in VS Code, PlatformIO should take a moment to install all the dependencies listed in `exampleProjects/touch/platformio.ini`.
+    Once you open the `touch` directory in VS Code, PlatformIO should take a moment to install all the dependencies listed in `examples/touch/platformio.ini`.
 
 3. Open the `diagram.json` file.
 
@@ -42,7 +42,7 @@ This example project has 3 main components:
   <img width="600" src="https://github.com/user-attachments/assets/bafca748-f5d7-46ba-8f48-a05db5cf996e">
 </p>
 
-7. The firmware code to run this simulation is located in `exampleProjects/touch/src`. Feel free to explore and modify the code to understand how it all works. Have fun!
+7. The firmware code to run this simulation is located in `examples/touch/src`. Feel free to explore and modify the code to understand how it all works. Have fun!
 
 ## License
 

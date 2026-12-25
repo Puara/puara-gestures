@@ -19,8 +19,8 @@ namespace puara_gestures
 {
   /**
    * @class Stillness
-   * @brief Detects held-still moments and how long they last — the inverse of
-   * a motion detector.
+   * @brief Detects the moments when a performer holds still, and how long they
+   * last.
    *
    * @details
    * Stopping is a gesture too: holding a pose, resting, settling after a
@@ -30,15 +30,15 @@ namespace puara_gestures
    * calibration, or gate an effect on "the performer is holding". It is the
    * complement of @ref Segmenter, which marks the active phrases.
    *
-   *   - `still`   : true while the activity is at/below `threshold`;
+   *   - `still`   : true while the activity is at/below `threshold`
    *   - `settled` : true once it has been still for at least `settleTime` ms
-   *                 (debounced "really stopped", not just a momentary dip);
-   *   - `onset`   : true for one update when stillness begins;
-   *   - `moved`   : true for one update when motion resumes;
-   *   - `stillTime` : how long the current stillness has lasted, in ms.
+   *                 (debounced "really stopped", not just a momentary dip)
+   *   - `onset`   : true for one update when stillness begins
+   *   - `moved`   : true for one update when motion resumes
+   *   - `stillTime` : how long the current stillness has lasted, in ms
    *
-   * The still test is deterministic; `stillTime`/`settled` use the library
-   * monotonic clock. It behaves identically in an Arduino `loop()`, a thread,
+   * The still test is deterministic, and `stillTime` and `settled` use the
+   * library monotonic clock. It behaves identically in an Arduino `loop()`, a thread,
    * or an ossia score process. The `update(value, timeMs)` overload takes the
    * time from the caller, for recorded data, a host clock, or tests.
    * Header-only, doubles only, no STL/Boost.
@@ -49,7 +49,10 @@ namespace puara_gestures
    *
    * double activity = 0.0;
    * puara_gestures::Stillness stillness(&activity);
-   * stillness.settleTime = 500; // ms of quiet before "settled"
+   *
+   * void setup() {
+   *   stillness.settleTime = 500; // ms of quiet before "settled"
+   * }
    *
    * void loop() {
    *   activity = shake.current_value();
@@ -165,7 +168,7 @@ public:
 
   /**
    * @brief Update from a `Coord1D` input.
-   * @param reading Input coordinate; its `x` component is used.
+   * @param reading Input coordinate, whose `x` component is used.
    * @return 1 while still, 0 otherwise.
    */
   int update(Coord1D reading) { return Stillness::update(reading.x); }

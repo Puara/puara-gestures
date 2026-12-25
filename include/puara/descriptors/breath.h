@@ -25,26 +25,26 @@ namespace puara_gestures
    * `Breath` turns a pressure-sensor reading into the signals a wind
    * instrument needs: a smooth loudness envelope for the sustained tone, a
    * clean "am I blowing" gate with note start/stop events, detection of
-   * sharp attacks (tonguing/articulation), and — for bipolar sensors — the
-   * blow-vs-draw polarity (as on a harmonica or melodica). It is a
+   * sharp attacks (tonguing/articulation), and the blow-vs-draw polarity of
+   * bipolar sensors (as on a harmonica or melodica). It is a
    * breath-domain composite of the @ref Envelope (attack/release follower),
    * a hysteresis gate (like @ref puara_gestures::utils::SchmittTrigger), and
    * an onset test (like @ref Impact), tuned for wind control.
    *
    * Feed it the pressure each frame:
-   *   - `pressure` : the smoothed breath envelope (drives amplitude/timbre);
-   *   - `active`   : true while blowing (hysteresis gate, chatter-free);
-   *   - `onset`    : true for one update when a note starts (blowing begins);
-   *   - `ended`    : true for one update when the note stops;
+   *   - `pressure` : the smoothed breath envelope (drives amplitude/timbre)
+   *   - `active`   : true while blowing (hysteresis gate, chatter-free)
+   *   - `onset`    : true for one update when a note starts (blowing begins)
+   *   - `ended`    : true for one update when the note stops
    *   - `tongued`  : true for one update on a sharp attack while already
-   *                  blowing (re-articulation without stopping the air);
-   *   - `polarity` : +1 blowing, -1 drawing, 0 silent (bipolar sensors);
-   *   - `velocity` : per-update change of the envelope (breath acceleration).
+   *                  blowing (re-articulation without stopping the air)
+   *   - `polarity` : +1 blowing, -1 drawing, 0 silent (bipolar sensors)
+   *   - `velocity` : per-update change of the envelope (breath acceleration)
    *
    * The envelope uses per-`update()` attack/release coefficients (like
-   * @ref Envelope), so `Breath` is fully deterministic and clock-independent
-   * — it behaves identically in an Arduino `loop()`, a thread, or an ossia
-   * score process, as long as it is called at a roughly steady rate.
+   * @ref Envelope), so `Breath` is deterministic and uses no clock. It behaves
+   * identically in an Arduino `loop()`, a thread, or an ossia score process, as
+   * long as it is called at a roughly steady rate.
    * Header-only, doubles only, no STL/Boost/allocation.
    *
    * Example usage with tied data:
@@ -104,7 +104,7 @@ public:
   double release = 0.2;
   /** @brief Envelope level that starts a note (blowing on). */
   double onThreshold = 0.1;
-  /** @brief Envelope level that ends a note (blowing off); keep below onThreshold. */
+  /** @brief Envelope level that ends a note (blowing off). Keep it below onThreshold. */
   double offThreshold = 0.05;
   /** @brief Minimum per-update envelope rise that counts as a tongued attack. */
   double articulation = 0.15;
@@ -175,14 +175,14 @@ public:
 
   /**
    * @brief Update from a `Coord1D` input.
-   * @param reading Input coordinate; its `x` component is used.
+   * @param reading Input coordinate, whose `x` component is used.
    * @return The updated smoothed `pressure`.
    */
   double update(Coord1D reading) { return Breath::update(reading.x); }
 
   /**
    * @brief Update from the tied external pressure value.
-   * @return 1 when update succeeds; 0 if no tied input is available.
+   * @return 1 when update succeeds, 0 if no tied input is available.
    */
   int update()
   {

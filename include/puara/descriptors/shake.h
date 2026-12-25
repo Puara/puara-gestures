@@ -37,7 +37,8 @@ namespace puara_gestures
  * @endcode
  *
  * The output grows when motion is above threshold, and it decays when the
- * motion calms down.
+ * motion calms down. Remove gravity from the acceleration first, because a
+ * constant 1 g on one axis counts as motion.
  *
  * `Shake2D` and `Shake3D` work the same way for two or three axes.
  *
@@ -147,7 +148,7 @@ public:
 
   /**
    * @brief Update the shake detector using the tied external input.
-   * @return 1 when the tied value exists and the update was processed; 0 otherwise.
+   * @return 1 when the tied value exists and the update was processed, 0 otherwise.
    */
   int update()
   {

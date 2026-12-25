@@ -27,9 +27,8 @@ namespace puara_gestures
    * it is being touched at all. `Ribbon` turns that pair into playable
    * gestures: the absolute `position`, the `velocity` and `direction` of a
    * glissando, touch-down/up events, and a quick `tap` (a brief touch that
-   * barely moves). It handles the awkward parts for you — velocity is not
-   * computed across a lift-and-retouch (so a new touch elsewhere does not
-   * produce a huge spurious jump), and it resets cleanly on release.
+   * barely moves). A new touch elsewhere on the strip does not count as a
+   * jump, because the velocity starts again at each touch.
    *
    * Feed it the current position and a touched flag each frame. Positions are
    * in whatever units the sensor uses (e.g. 0..1 normalized, or raw counts).
