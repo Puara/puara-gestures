@@ -206,11 +206,11 @@ public:
        && static_cast<unsigned long>(timeMs - lastSweepTime) >= minInterval)
       intervalRunning = false;
 
-    // Both calls are needed on every update: each one also keeps its own
-    // direction armed or disarmed. A crossing during minInterval disarms, so
-    // it cannot fire late when the interval ends.
-    const bool up = crosses(rise, armedUp);
-    const bool down = crosses(fall, armedDown);
+    // Both calls are needed on every update, because each one also arms or
+    // disarms its direction. A crossing during minInterval disarms, so it
+    // cannot fire late when the interval ends.
+    const bool up = crossAndDisarm(rise, armedUp);
+    const bool down = crossAndDisarm(fall, armedDown);
 
     if(!intervalRunning && ((up && watch != Down) || (down && watch != Up)))
     {
@@ -313,8 +313,11 @@ private:
 
   static constexpr std::size_t slicesPerWindow = 32;
 
-  /** True when `change` goes above the threshold. Re-arms at half of it. */
-  bool crosses(double change, bool& armed) const
+  /**
+   * True on the update where `change` goes above the threshold, which disarms
+   * the direction. A change of half the threshold or less arms it again.
+   */
+  bool crossAndDisarm(double change, bool& armed) const
   {
     if(change > threshold)
     {

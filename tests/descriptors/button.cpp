@@ -94,3 +94,38 @@ TEST_CASE("Button leaves the release of a hold out of the count", "[descriptors]
   button.update(0);
   CHECK(button.count == 1);
 }
+
+TEST_CASE("Button reports a tap on one update only", "[descriptors][button]")
+{
+  Button button;
+  button.countInterval = 1;
+
+  button.update(1);
+  button.update(0);
+  std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  button.update(0);
+  REQUIRE(button.tap == 1);
+
+  // The next press starts on the very next update.
+  button.update(1);
+  CHECK(button.tap == 0);
+}
+
+TEST_CASE("Button reports nothing for four releases or more", "[descriptors][button]")
+{
+  Button button;
+  button.countInterval = 20;
+
+  for(int i = 0; i < 4; ++i)
+  {
+    button.update(1);
+    button.update(0);
+  }
+  REQUIRE(button.count == 4);
+  std::this_thread::sleep_for(std::chrono::milliseconds(30));
+  button.update(0);
+  CHECK(button.count == 0);
+  CHECK(button.tap == 0);
+  CHECK(button.doubleTap == 0);
+  CHECK(button.tripleTap == 0);
+}

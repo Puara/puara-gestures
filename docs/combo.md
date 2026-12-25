@@ -122,6 +122,7 @@ void loop()
 | Parameter | Default | Meaning |
 |---|---|---|
 | `deadzone` | 0.5 | distance from the centre below which the direction is 5 |
+| `hysteresisRatio` | 0.2 | share of `deadzone` that the stick has to go back to return to 5 (below 0.4 by default) |
 | `hysteresisDeg` | 10 | degrees past the edge of a direction before it changes |
 | `invertY` | true | a negative Y means up, as in SDL and most gamepad APIs |
 | `mirror` | false | swaps left and right |

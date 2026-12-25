@@ -11,6 +11,7 @@
 #include <puara/structs.h>
 #include <puara/utils.h>
 
+#include <algorithm>
 #include <cmath>
 
 namespace puara_gestures
@@ -143,7 +144,7 @@ public:
     const auto range_now = minmax.update(data);
     const double range = range_now.max - range_now.min;
 
-    if(armed)
+    if(state == Ready)
     {
       if(range > threshold)
       {
@@ -157,28 +158,25 @@ public:
           direction = data >= previous ? 1 : -1;
         intensity = range;
         lastJabTime = timeMs;
-        armed = false;
-        active = true;
+        state = Jabbing;
       }
     }
-    else
+    else if(range <= threshold)
     {
-      if(active && range > intensity)
-        intensity = range;
-      if(range <= threshold)
-        active = false;
+      // The window has to be quiet before the next jab. A jab that came during
+      // minInterval can still be in the window when the interval ends, and it
+      // would otherwise fire late, on a rest sample, with the wrong direction.
       const bool intervalElapsed
-          = (minInterval == 0)
-            || (static_cast<unsigned long>(timeMs - lastJabTime) >= minInterval);
-      // Re-arm only on a quiet window. A jab that came during minInterval
-      // can still be in the window when the interval ends, and it would
-      // otherwise fire late, on a rest sample, with the wrong direction.
-      if(range <= threshold && intervalElapsed)
-        armed = true;
+          = static_cast<unsigned long>(timeMs - lastJabTime) >= minInterval;
+      state = intervalElapsed ? Ready : Waiting;
+    }
+    else if(state == Jabbing)
+    {
+      intensity = std::max(intensity, range);
     }
 
     previous = data;
-    value = active ? direction * range : 0.0;
+    value = state == Jabbing ? direction * range : 0.0;
     return value;
   }
 
@@ -248,8 +246,7 @@ public:
     count = 0;
     value = 0.0;
     previous = 0.0;
-    armed = true;
-    active = false;
+    state = Ready;
     lastJabTime = 0;
   }
 
@@ -265,11 +262,17 @@ public:
   }
 
 private:
+  enum State
+  {
+    Ready,   ///< The next range above `threshold` starts a jab.
+    Jabbing, ///< The range is still above `threshold`.
+    Waiting  ///< The jab ended, and `minInterval` has not.
+  };
+
   const double* tied_data{};
   double value = 0.0;
   double previous = 0.0;
-  bool armed = true;
-  bool active = false;
+  State state = Ready;
   long lastJabTime = 0;
   std::size_t windowSize = 10;
 

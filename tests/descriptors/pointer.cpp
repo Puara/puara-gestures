@@ -539,3 +539,22 @@ TEST_CASE("Pointer aligns onto the direction opposite to the device",
   const Quaternion& q = pointer.calibration();
   CHECK(std::fabs(q.w) == Catch::Approx(0.0).margin(1e-9));
 }
+
+TEST_CASE("Pointer goes to its first direction without smoothing", "[descriptors][pointer]")
+{
+  Pointer pointer;
+  pointer.smoothing = 1.0;
+  const Quaternion toTheRight = yawRotation(90.0);
+
+  pointer.update(toTheRight, 0.01);
+  CHECK(pointer.azimuth == Catch::Approx(90.0));
+
+  // The second update glides.
+  pointer.update(yawRotation(0.0), 0.01);
+  CHECK(pointer.azimuth > 80.0);
+  CHECK(pointer.azimuth < 90.0);
+
+  pointer.reset();
+  pointer.update(toTheRight, 0.01);
+  CHECK(pointer.azimuth == Catch::Approx(90.0));
+}

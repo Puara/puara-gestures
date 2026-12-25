@@ -166,41 +166,20 @@ public:
       press = false;
       count = 0;
     }
-    else
+    else if(press)
     {
-      if(press)
-      {
-        press = false;
-        pressTime = currentTime - timer;
-        timer = currentTime;
-        count++;
-      }
+      press = false;
+      pressTime = currentTime - timer;
+      timer = currentTime;
+      count++;
     }
-    if(!press && (currentTime - timer > countInterval))
+
+    const bool windowClosed = !press && currentTime - timer > countInterval;
+    tap = windowClosed && count == 1;
+    doubleTap = windowClosed && count == 2;
+    tripleTap = windowClosed && count == 3;
+    if(windowClosed)
     {
-      switch(count)
-      {
-        case 0:
-          tap = 0;
-          doubleTap = 0;
-          tripleTap = 0;
-          break;
-        case 1:
-          tap = 1;
-          doubleTap = 0;
-          tripleTap = 0;
-          break;
-        case 2:
-          tap = 0;
-          doubleTap = 1;
-          tripleTap = 0;
-          break;
-        case 3:
-          tap = 0;
-          doubleTap = 0;
-          tripleTap = 1;
-          break;
-      }
       count = 0;
     }
   }

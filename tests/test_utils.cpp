@@ -1277,6 +1277,39 @@ TEST_CASE("Numpad holds its direction inside the hysteresis margin", "[utils][nu
     REQUIRE(at(plain, 22) == 6);
 }
 
+TEST_CASE("Numpad does not flicker at the edge of the dead zone", "[utils][numpad]")
+{
+    // A stick that rests at the edge, with a little sensor noise.
+    Numpad pad;
+    int changes = 0;
+    for(int i = 0; i < 1000; ++i)
+    {
+        pad.update(0.5 + (i % 2 == 0 ? 0.01 : -0.01), 0.0);
+        changes += pad.changed;
+    }
+    REQUIRE(pad.value == 6);
+    REQUIRE(changes == 1);
+
+    REQUIRE(pad.update(0.41, 0.0) == 6);
+    REQUIRE(pad.update(0.39, 0.0) == 5);
+    // From neutral, the stick has to reach the dead zone again.
+    REQUIRE(pad.update(0.49, 0.0) == 5);
+    REQUIRE(pad.update(0.5, 0.0) == 6);
+
+    pad.hysteresisRatio = 0.0;
+    REQUIRE(pad.update(0.49, 0.0) == 5);
+
+    // The margin follows the unit of the stick and the size of the dead zone.
+    for(double deadzone : {0.05, 200.0})
+    {
+        Numpad scaled;
+        scaled.deadzone = deadzone;
+        REQUIRE(scaled.update(deadzone * 1.01, 0.0) == 6);
+        REQUIRE(scaled.update(deadzone * 0.81, 0.0) == 6);
+        REQUIRE(scaled.update(deadzone * 0.79, 0.0) == 5);
+    }
+}
+
 TEST_CASE("Numpad reports changes, and handles its limits", "[utils][numpad]")
 {
     Numpad pad;

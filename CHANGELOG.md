@@ -5,9 +5,14 @@
 ### Added
 
 - Arduino examples for `Jab2D`, `Spin3D` and `PointerPlane`.
+- `utils::Numpad::hysteresisRatio` (0.2 by default), the share of `deadzone` that the stick has to go back to return to neutral.
 
 ### Fixed
 
+- `Button`: `tap`, `doubleTap` and `tripleTap` are set for one update, as documented. They stayed set through the next press when it started on the update right after the report, so a fast player had a tap counted several times. Four releases or more now clear the three flags.
+- `utils::Numpad`: a stick resting at the edge of the dead zone no longer alternates between neutral and its direction. `Combo` read those changes as repeated inputs, dashes included.
+- `Rhythm`: the tempo follows a player who speeds up or slows down by more than a quarter of the beat. It kept the earlier tempo until a silence of `timeout` milliseconds. Three similar intervals in a row now set the new pulse, except within 10 % of a multiple or a subdivision of the beat (half notes, eighths, triplets).
+- `Pointer`: with `smoothing`, the first update goes to its direction at once. It glided from the front.
 - `MadgwickQuaternionFilter`: one term of the magnetometer correction used the wrong axis. The orientation of a device both tilted and turned settled several degrees away (up to 12 degrees over 300 simulated poses, 0.1 degree now). The accelerometer and gyroscope mode was correct.
 - The Madgwick and Mahony filters no longer declare unused variables, and the library compiles without a warning with `-Wall -Wextra`.
 
