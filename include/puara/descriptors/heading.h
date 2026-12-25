@@ -24,18 +24,25 @@ namespace puara_gestures
    *
    * @details
    * `Heading` gives the missing third orientation axis. @ref Tilt and
-   * @ref Roll cover two of the three degrees of freedom; `Heading` computes
-   * the yaw/azimuth — which way the device points around the vertical — from
+   * @ref Roll cover two of the three degrees of freedom, and `Heading` computes
+   * the yaw or azimuth (which way the device points around the vertical) from
    * the magnetometer, tilt-compensated with the accelerometer so the reading
    * stays stable even when the device is not held flat. Together they give a
    * full 3D pointing direction for free-space instruments, spatial mapping,
    * or "point at a speaker/light" control.
    *
+   * The axes are those of @ref Tilt, @ref Roll and @ref OrientationFilter: X to
+   * the front, Y to the left and Z up, with the accelerometer at +1 g on Z when
+   * the device lies flat. The magnetometer uses the same axes. The heading is
+   * the direction of the X axis, and it grows clockwise like a compass (0 is
+   * north, 90 is east).
+   *
    * The math follows the standard tilt-compensated eCompass (Freescale
-   * AN4248): roll and pitch are estimated from acceleration, the magnetic
-   * vector is rotated back into the horizontal plane, and the heading is the
-   * angle of that horizontal vector. `declination` is added so you can turn
-   * magnetic north into true north for your location.
+   * AN4248, written there for a Z axis that points down): roll and pitch are
+   * estimated from acceleration, the magnetic vector is rotated back into the
+   * horizontal plane, and the heading is the angle of that horizontal vector.
+   * `declination` is added so you can turn magnetic north into true north for
+   * your location.
    *
    * Outputs `heading` in degrees [0, 360) and `heading_radians` in [0, 2*pi),
    * plus the intermediate `roll`/`pitch` (radians) it derived. It needs the
@@ -104,9 +111,16 @@ public:
   double heading = 0.0;
   /** @brief Compass heading in radians, [0, 2*pi). */
   double heading_radians = 0.0;
-  /** @brief Roll angle derived from acceleration, in radians. */
+  /**
+   * @brief Roll angle derived from acceleration, in radians. It is 0 when the
+   * device lies flat and positive when its left side rises. @ref Roll starts
+   * from another position (PI/2 minus this angle).
+   */
   double roll = 0.0;
-  /** @brief Pitch angle derived from acceleration, in radians. */
+  /**
+   * @brief Pitch angle derived from acceleration, in radians. It is positive
+   * when the X axis points up, the same angle as @ref Tilt.
+   */
   double pitch = 0.0;
 
   /**
@@ -117,16 +131,18 @@ public:
    */
   double update(Coord3D accl, Coord3D magn)
   {
-    // Roll (phi) and pitch (theta) from the gravity direction.
+    // The accelerometer shows which way is up.
     roll = std::atan2(accl.y, accl.z);
-    pitch = std::atan2(-accl.x, accl.y * std::sin(roll) + accl.z * std::cos(roll));
+    pitch = std::atan2(accl.x, std::hypot(accl.y, accl.z));
 
-    // Rotate the magnetic vector back into the horizontal plane.
-    double bfx = magn.x * std::cos(pitch) + magn.y * std::sin(pitch) * std::sin(roll)
-        + magn.z * std::sin(pitch) * std::cos(roll);
-    double bfy = magn.z * std::sin(roll) - magn.y * std::cos(roll);
+    // Undo the roll: the magnetic field on the left of the device and above it.
+    const double left = magn.y * std::cos(roll) - magn.z * std::sin(roll);
+    const double above = magn.y * std::sin(roll) + magn.z * std::cos(roll);
+    // Undo the pitch: the horizontal part of the field in front of the device.
+    const double front = magn.x * std::cos(pitch) - above * std::sin(pitch);
 
-    double yaw = std::atan2(bfy, bfx);  // radians, (-pi, pi]
+    // The field points to the north, so north on the left means facing east.
+    const double yaw = std::atan2(left, front); // radians, (-pi, pi]
 
     double degrees = yaw * (180.0 / M_PI) + declination;
     degrees = std::fmod(degrees, 360.0);

@@ -10,8 +10,11 @@
 - `Tilt` returned `PI/2 * sin(angle)`. A real tilt of 30 degrees read 45 degrees, and it now reads 30 degrees. Mappings tuned on the earlier values need a new range.
 - The first seconds crept up from 0. The first sample now sets the angle.
 
+`Heading` uses the same axes as `Roll` and `Tilt` (X to the front, Y to the left, Z up). It expected Z down, so on an IMU whose Z axis points up the heading turned the wrong way (east read 270 degrees).
+
 What to change in your code:
 
+- `Heading`: give it the readings of the IMU in the axes of `Roll` and `Tilt`. If your code already converted them to a Z axis that points down, remove the conversion. `Heading::pitch` is now positive when the X axis points up, as in `Tilt`.
 - `IMU_Orientation` is gone. Use `Roll`, `Tilt`, `Heading`, or one of the quaternion filters, or include IMU_Sensor_Fusion in your own project.
 - `Roll::orientation` and `Tilt::orientation` are a `MahonyQuaternionFilter`.
 - The accelerometer and the gyroscope have to use the same right-handed axes (see `OrientationFilter`). On the LSM9DS1, whose axes are left-handed, change the sign of the X axis of both sensors.

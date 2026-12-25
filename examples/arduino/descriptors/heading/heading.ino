@@ -3,6 +3,12 @@
 // the puara_gestures::Heading descriptor. Together with Tilt and Roll this
 // gives a full 3D pointing direction.
 //
+// Heading uses the same axes as Tilt and Roll: X to the front, Y to the left
+// and Z up, with the accelerometer at +1 g on Z when the device lies flat. The
+// magnetometer has to use these axes too. Some IMU chips use other axes for
+// their magnetometer, so check the datasheet. The heading grows clockwise, like
+// a compass (0 is north, 90 is east).
+//
 // The heading is tilt-compensated, so it stays stable even when the device
 // is not held flat. The magnetometer must be calibrated (hard/soft-iron)
 // for the heading to be accurate.
