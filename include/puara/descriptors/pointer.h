@@ -11,6 +11,7 @@
 #pragma once
 
 #include <puara/structs.h>
+#include <puara/utils/rotation.h>
 
 #include <algorithm>
 #include <cmath>
@@ -19,7 +20,8 @@ namespace puara_gestures
 {
 
 /**
- * @brief Small vector and quaternion helpers used by the pointer classes.
+ * @brief Angles and conventions of the pointer classes, on top of the vector
+ * and quaternion helpers of @ref rotation_math.
  *
  * @details All directions live in one room frame: x to the right (east), y to
  * the front (north) and z up. Azimuths are in degrees, clockwise seen from
@@ -28,96 +30,10 @@ namespace puara_gestures
  * the compass and SpatGRIS convention. It differs from the ISO and Matlab
  * conventions of `spheric_to_cartesian()` and `phased_spheric_to_cartesian()`
  * in utils.h, which count azimuth counterclockwise from +x.
- *
- * Quaternions are Hamilton quaternions. `rotate(multiply(a, b), v)` applies
- * `b` first, then `a`.
  */
 namespace pointer_math
 {
-constexpr double pi = 3.14159265358979323846;
-constexpr double deg = pi / 180.0;
-
-inline double clamp(double v, double lo, double hi)
-{
-  return std::max(lo, std::min(v, hi));
-}
-
-inline Coord3D add(const Coord3D& a, const Coord3D& b)
-{
-  return {a.x + b.x, a.y + b.y, a.z + b.z};
-}
-
-inline Coord3D sub(const Coord3D& a, const Coord3D& b)
-{
-  return {a.x - b.x, a.y - b.y, a.z - b.z};
-}
-
-inline Coord3D scale(const Coord3D& a, double s)
-{
-  return {a.x * s, a.y * s, a.z * s};
-}
-
-inline double dot(const Coord3D& a, const Coord3D& b)
-{
-  return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-
-inline Coord3D cross(const Coord3D& a, const Coord3D& b)
-{
-  return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
-}
-
-inline double norm(const Coord3D& a)
-{
-  return std::sqrt(dot(a, a));
-}
-
-/** @brief Unit vector along `a` (returned unchanged when `a` has no length). */
-inline Coord3D normalize(const Coord3D& a)
-{
-  double n = norm(a);
-  return n > 0.0 ? scale(a, 1.0 / n) : a;
-}
-
-/** @brief Unit quaternion along `q` (identity when `q` has no length). */
-inline Quaternion normalize(const Quaternion& q)
-{
-  double n = std::sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
-  if(n <= 0.0)
-  {
-    return {};
-  }
-  return {q.w / n, q.x / n, q.y / n, q.z / n};
-}
-
-inline Quaternion multiply(const Quaternion& a, const Quaternion& b)
-{
-  return {
-      a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
-      a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-      a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-      a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w};
-}
-
-inline Quaternion conjugate(const Quaternion& q)
-{
-  return {q.w, -q.x, -q.y, -q.z};
-}
-
-/** @brief Rotation by `radians` about `unitAxis` (right-hand rule). */
-inline Quaternion axisAngle(const Coord3D& unitAxis, double radians)
-{
-  double s = std::sin(0.5 * radians);
-  return {std::cos(0.5 * radians), unitAxis.x * s, unitAxis.y * s, unitAxis.z * s};
-}
-
-/** @brief Rotate `v` by the unit quaternion `q`. */
-inline Coord3D rotate(const Quaternion& q, const Coord3D& v)
-{
-  Coord3D u{q.x, q.y, q.z};
-  Coord3D t = scale(cross(u, v), 2.0);
-  return add(add(v, scale(t, q.w)), cross(u, t));
-}
+using namespace rotation_math;
 
 /** @brief Unit vector for an azimuth and an elevation, in degrees. */
 inline Coord3D direction(double azimuthDeg, double elevationDeg)
@@ -133,41 +49,6 @@ inline void azimuthElevation(const Coord3D& d, double& azimuthDeg, double& eleva
   Coord3D u = normalize(d);
   azimuthDeg = std::atan2(u.x, u.y) / deg;
   elevationDeg = std::asin(pointer_math::clamp(u.z, -1.0, 1.0)) / deg;
-}
-
-/** @brief A unit vector perpendicular to the unit vector `d`. */
-inline Coord3D perpendicular(const Coord3D& d)
-{
-  Coord3D other = std::fabs(d.z) < 0.9 ? Coord3D{0.0, 0.0, 1.0} : Coord3D{1.0, 0.0, 0.0};
-  return normalize(cross(d, other));
-}
-
-/**
- * @brief Spherical interpolation between two unit vectors.
- * @param a Unit vector at the start.
- * @param b Unit vector at the end.
- * @param t 0 returns `a`, 1 returns `b`, and the angle to `b` shrinks linearly.
- */
-inline Coord3D slerp(const Coord3D& a, const Coord3D& b, double t)
-{
-  double c = pointer_math::clamp(dot(a, b), -1.0, 1.0);
-  if(c > 0.9995)
-  {
-    return normalize(add(a, scale(sub(b, a), t)));
-  }
-  double theta = std::acos(c);
-  if(c < -0.9995)
-  {
-    // Turn about the normal of both vectors (any perpendicular axis when
-    // they are exactly opposite), which keeps the path on their great circle.
-    Coord3D normal = cross(a, b);
-    double length = norm(normal);
-    Coord3D axis = length > 1e-9 ? scale(normal, 1.0 / length) : perpendicular(a);
-    return rotate(axisAngle(axis, t * theta), a);
-  }
-  double s = std::sin(theta);
-  return normalize(add(
-      scale(a, std::sin((1.0 - t) * theta) / s), scale(b, std::sin(t * theta) / s)));
 }
 
 /** @brief Turn that adds `degrees` to every azimuth (clockwise seen from above). */
@@ -440,18 +321,7 @@ private:
                                : (high < alignFadeEnd ? 1.0 : 0.0);
     Quaternion turn = yawRotation(std::remainder(azTarget - azNow, 360.0) * weight);
     Coord3D turned = rotate(turn, now);
-    Coord3D tiltAxis = cross(turned, target);
-    double s = norm(tiltAxis);
-    double c = dot(turned, target);
-    Quaternion tilt{};
-    if(s > 1e-9)
-    {
-      tilt = axisAngle(scale(tiltAxis, 1.0 / s), std::atan2(s, c));
-    }
-    else if(c < 0.0)
-    {
-      tilt = axisAngle(perpendicular(target), pi);
-    }
+    Quaternion tilt = rotationBetween(turned, target);
     return normalize(multiply(tilt, multiply(turn, calibration)));
   }
 };

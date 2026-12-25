@@ -25,7 +25,7 @@ The CI creates `tests/platformio/platformio.ini` dynamically using `tests/genera
 That script defines two embedded test environments:
 
 - `build_with_3rdparty_libs`
-  - validates the build when `IMU_Sensor_Fusion` and `Boost` are consumed as a separate third-party dependency.
+  - validates the build with the Boost of the `3rdparty/` submodule.
   - this is the “3rd-party libs” embedded test path.
   - ArduinoEigen is still used as the arduino framework created with platformIO requires an arduino compatible Eigen lib.
 

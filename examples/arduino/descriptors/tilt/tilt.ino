@@ -1,24 +1,44 @@
 // Puara Gestures - Tilt example
-// Estimates tilt (pitch) from IMU data using a complementary filter.
-// Replace the placeholder sensor reads below with your actual IMU library calls.
+// Estimates tilt (the elevation of the X axis) with puara_gestures::Tilt,
+// which runs a sensor fusion filter on accelerometer and gyroscope readings.
 //
-// tilt() returns a value in radians in the range [-PI/2, PI/2].
+// tilt() returns radians in [-PI/2, PI/2]. It reads 0 when the X axis is
+// horizontal and PI/2 when it points up.
 //
-// Note: sensor units here differ from the AHRS filter examples (Kalman, Madgwick, Mahony) —
-//   - Accelerometer : G's            (1 G = 9.81 m/s² ; flat device = ~1 G on Z)
-//   - Gyroscope     : degrees/second (not radians)
-//   - Magnetometer  : Gauss
+// Tilt also averages its output with smooth(value), over the last 50 values
+// (set another count in the constructor).
 //
-// Open the Arduino Serial Plotter to see tilt in radians and degrees.
+// Sensor units (the same as the Roll example):
+//   - Accelerometer : G's            (1 G = 9.81 m/s2, flat device = ~1 G on Z)
+//   - Gyroscope     : degrees/second, positive for counterclockwise turns
+//                     seen from the tip of the axis
+//
+// Open the Arduino Serial Plotter to see the outputs as live curves.
 
 #include <Arduino.h>
 #include <boost-embedded-190.h>
 #include <puara-gestures.h>
 
 puara_gestures::Tilt tilt;
-puara_gestures::Imu9Axis imu;
+puara_gestures::Imu6Axis imu;
 
-unsigned long lastTime  = 0;
+unsigned long lastTime = 0;
+
+// Placeholder: replace with your IMU reads.
+// Here the device lies flat and rocks about its Y axis, 60 degrees each way.
+void readImu(puara_gestures::Imu6Axis& data) {
+  const double t = millis() / 1000.0;
+  const double angle = (PI / 3.0) * sin(0.8 * t);        // turn about Y, radians
+  const double rate  = (PI / 3.0) * 0.8 * cos(0.8 * t);  // radians/second
+
+  data.accl.x = -sin(angle);  // e.g. sensor.getAccelX(), in G's
+  data.accl.y = 0.0;
+  data.accl.z = cos(angle);
+
+  data.gyro.x = 0.0;
+  data.gyro.y = rate * RAD_TO_DEG;  // e.g. sensor.getGyroY(), in degrees/second
+  data.gyro.z = 0.0;
+}
 
 void setup() {
   Serial.begin(115200);
@@ -26,44 +46,21 @@ void setup() {
   // Initialize your IMU sensor here
   // e.g. IMU.begin();
 
-  // Optional: reset any accumulated smoothing history
-  tilt.clear_smooth();
-
   lastTime = millis();
-  Serial.println("tilt_rad,tilt_deg,accl_x,accl_y,accl_z,gyro_x,gyro_y,gyro_z,magn_x,magn_y,magn_z");
+  Serial.println("tilt,tilt_smooth");
 }
 
 void loop() {
   unsigned long now = millis();
-  double period_sec = (now - lastTime) / 1000.0;  // elapsed time since last update (seconds)
+  double period_sec = (now - lastTime) / 1000.0;  // time since the last update (seconds)
   lastTime = now;
 
-  // Replace with your IMU sensor reads:
-  imu.accl.x = 0.0;  // e.g. sensor.getAccelX()  — in G's
-  imu.accl.y = 0.0;  // e.g. sensor.getAccelY()
-  imu.accl.z = 0.0;  // e.g. sensor.getAccelZ()
+  readImu(imu);
 
-  imu.gyro.x = 0.0;  // e.g. sensor.getGyroX()   — in degrees/second
-  imu.gyro.y = 0.0;  // e.g. sensor.getGyroY()
-  imu.gyro.z = 0.0;  // e.g. sensor.getGyroZ()
+  double tiltValue = tilt.tilt(imu.accl, imu.gyro, period_sec);
 
-  imu.magn.x = 0.0;  // e.g. sensor.getMagX()    — in Gauss
-  imu.magn.y = 0.0;  // e.g. sensor.getMagY()
-  imu.magn.z = 0.0;  // e.g. sensor.getMagZ()
-
-  double tiltValue = tilt.tilt(imu.accl, imu.gyro, imu.magn, period_sec);
-
-  Serial.print(tiltValue);          Serial.print(",");
-  Serial.print(tiltValue * RAD_TO_DEG); Serial.print(",");
-  Serial.print(imu.accl.x);        Serial.print(",");
-  Serial.print(imu.accl.y);        Serial.print(",");
-  Serial.print(imu.accl.z);        Serial.print(",");
-  Serial.print(imu.gyro.x);        Serial.print(",");
-  Serial.print(imu.gyro.y);        Serial.print(",");
-  Serial.print(imu.gyro.z);        Serial.print(",");
-  Serial.print(imu.magn.x);        Serial.print(",");
-  Serial.print(imu.magn.y);        Serial.print(",");
-  Serial.println(imu.magn.z);
+  Serial.print(tiltValue);               Serial.print(",");
+  Serial.println(tilt.smooth(tiltValue));
 
   delay(10);  // ~100 Hz update rate
 }

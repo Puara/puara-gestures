@@ -7,7 +7,7 @@ It is designed for embedded systems and real-time projects that need gesture-sty
 
 - `Jab`, `Jab2D`, `Jab3D`: one trigger per jab with its direction and strength, on 1, 2 or 3 axes (the behaviour changed after v0.2.0, and after version 1.0.0 of the Arduino library, see [CHANGELOG.md](CHANGELOG.md)).
 - `Shake`, `Shake2D`, `Shake3D`: smooth motion energy tracking for vibration and shaking.
-- `Tilt` and `Roll`: orientation signals from 9DoF IMU data.
+- `Tilt` and `Roll`: orientation angles from an accelerometer and a gyroscope.
 - `Spin`, `Spin3D`: rotation speed, accumulated angle and turn counting from gyroscope data.
 - `Heading`: tilt-compensated compass heading (yaw) from accelerometer and magnetometer.
 - `Tilt_Roll`: fast roll and tilt computation using accelerometer data only.
@@ -137,7 +137,7 @@ double roll = simple.current_roll_value();
 double tilt = simple.current_tilt_value();
 ```
 
-### Tilt and Roll from a 9-DoF IMU
+### Tilt and Roll from an accelerometer and a gyroscope
 
 ```cpp
 puara_gestures::Tilt tilt;
@@ -145,14 +145,13 @@ puara_gestures::Roll roll;
 
 puara_gestures::Coord3D accel = readAccel();
 puara_gestures::Coord3D gyro = readGyro(); // degrees/second
-puara_gestures::Coord3D mag = readMag();
 double period = 0.01;                      // seconds since the last sample
 
-double t = tilt.smooth(tilt.tilt(accel, gyro, mag, period)); // radians
-double r = roll.smooth(roll.unwrap(roll.roll(accel, gyro, mag, period)));
+double t = tilt.smooth(tilt.tilt(accel, gyro, period)); // radians
+double r = roll.smooth(roll.unwrap(roll.roll(accel, gyro, period)));
 ```
 
-Each class runs its own fusion filter (from the IMU_Sensor_Fusion submodule).
+Each class runs its own `MahonyQuaternionFilter`, which keeps the angle steady through accelerations of the hand and learns the bias of the gyroscope.
 
 ### Brush and rub along a touch strip
 
@@ -440,7 +439,7 @@ The `include/puara/utils` folder contains small helpers for sensor and data proc
 - `chrono.h`: the monotonic clock the descriptors use (milliseconds and microseconds)
 - `gyroCalibration.h`: gyroscope bias from readings taken at rest, with a check that the device did not move
 - `calibration.h` (`magnetometerCalibration_MinMaxScaling.h`): magnetometer hard-iron bias and soft-iron scaling from the minimum and maximum of each axis (needs Eigen)
-- `madgwickQuaternion.h`, `mahonyQuaternion.h` and `kalmanQuaternion.h`: orientation quaternions fused from 9-DoF IMU data, with a 6-DoF fallback when the magnetometer reads zero (Madgwick and Mahony)
+- `madgwickQuaternion.h`, `mahonyQuaternion.h` and `kalmanQuaternion.h`: orientation quaternions fused from 9-DoF IMU data, or from 6-DoF data when the magnetometer reads zero
 
 ## Documentation
 
@@ -453,7 +452,7 @@ The `include/puara/utils` folder contains small helpers for sensor and data proc
 
 ### Local build
 
-The dependencies (Boost, Eigen and IMU_Sensor_Fusion) come as git submodules in `3rdparty/`.
+The dependencies (Boost and Eigen) come as git submodules in `3rdparty/`.
 
 ```sh
 git clone --recursive https://github.com/Puara/puara-gestures.git
@@ -465,7 +464,7 @@ ctest --test-dir build
 
 ### Use from another CMake project
 
-The root `CMakeLists.txt` defines the target `puara::gestures` (the header-only descriptors and utilities, plus the compiled IMU_Sensor_Fusion filter used by `Roll` and `Tilt`). It needs C++17.
+The root `CMakeLists.txt` defines the header-only target `puara::gestures`. It needs C++17.
 
 ```cmake
 add_subdirectory(puara-gestures)   # a submodule, or FetchContent_MakeAvailable(puara-gestures)
@@ -487,14 +486,6 @@ Add this repo to `lib_deps`:
 ```ini
 lib_deps =
   https://github.com/Puara/puara-gestures.git#v1.2.0
-```
-
-For IMU sensor fusion support also add:
-
-```ini
-lib_deps =
-  https://github.com/Puara/puara-gestures.git#v1.2.0
-  https://github.com/malloch/IMU_Sensor_Fusion.git
 ```
 
 > For ESP32 + Arduino use `espressif32` and `arduino`.

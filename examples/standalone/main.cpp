@@ -37,7 +37,7 @@ ossia::net::generic_device device {
 puara_gestures::Shake3D shake;
 puara_gestures::Jab3D jab;
 puara_gestures::utils::LeakyIntegrator leakyintegrator;
-IMU_Orientation orientation;
+puara_gestures::Tilt tilt;
 
 // struct Coord3D {
 //     double x, y, z;

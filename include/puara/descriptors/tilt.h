@@ -1,6 +1,6 @@
 /**
 * @file tilt.h
-* @brief Estimate tilt (pitch) from IMU data using a complementary filter.
+* @brief Tilt (pitch) angle of a device, from its accelerometer and gyroscope.
 * @see https://github.com/Puara/puara-gestures
 * @author Société des Arts Technologiques (SAT) - https://sat.qc.ca
 * @author Input Devices and Music Interaction Laboratory (IDMIL) - https://www.idmil.org
@@ -8,20 +8,26 @@
 */
 #pragma once
 
-#include <cmath>
-#include "IMU_Sensor_Fusion/imu_orientation.h"
 #include <puara/structs.h>
 #include <puara/utils.h>
+
+#include <cmath>
 
 namespace puara_gestures
 {
 
 /**
  * @class Tilt
- * @brief Tilt estimator using accelerometer, gyroscope, and magnetometer data.
+ * @brief Tilt (pitch) angle of a device, from its accelerometer and gyroscope.
  *
- * @details This class wraps the IMU_Sensor_Fusion orientation filter and returns a
- * filtered tilt value in radians.
+ * @details Tilt is the elevation of the device's X axis: 0 when X is
+ * horizontal, PI/2 when it points up, and -PI/2 when it points down. At rest,
+ * @ref Tilt_Roll gives the same angle.
+ *
+ * A @ref MahonyQuaternionFilter follows fast turns with the gyroscope and
+ * corrects it with the accelerometer, so accelerations of the hand move the
+ * angle much less than with an accelerometer alone. @ref OrientationFilter
+ * describes the axes the sensors have to use.
  *
  * Example:
  * @code{.cpp}
@@ -29,7 +35,6 @@ namespace puara_gestures
  *
  * puara_gestures::Coord3D accel{0.0, 0.0, 1.0};
  * puara_gestures::Coord3D gyro{0.0, 0.0, 0.0};
- * puara_gestures::Coord3D mag{0.3, 0.0, 0.5};
  * puara_gestures::Tilt tilt;
  *
  * void setup() {
@@ -37,9 +42,9 @@ namespace puara_gestures
  * }
  *
  * void loop() {
- *   // Read your IMU sensors into accel, gyro, mag
+ *   // Read your IMU sensors into accel and gyro
  *   double period = 0.01; // seconds since last sample
- *   double tiltValue = tilt.tilt(accel, gyro, mag, period);
+ *   double tiltValue = tilt.tilt(accel, gyro, period);
  *   Serial.print("tilt=");
  *   Serial.println(tiltValue);
  * }
@@ -51,32 +56,40 @@ class Tilt : public utils::Smooth
 {
 public:
   /**
-   * @brief IMU_Sensor_Fusion filter that `tilt()` feeds. Its `quaternion` and
-   * `euler` members hold the whole orientation after each call.
+   * @brief Filter that `tilt()` feeds. `orientation.quaternion` holds the whole
+   * orientation, with a heading that drifts.
    */
-  IMU_Orientation orientation;
+  MahonyQuaternionFilter orientation{1.0, 0.1};
 
   using utils::Smooth::Smooth;
 
   /**
    * @brief Calculates tilt (aka "pitch") measurement.
    *
-   * This method updates the internal IMU orientation filter using the
-   * provided accelerometer, gyroscope, and magnetometer readings.
+   * The first sample, and the first one after a pause of more than 0.25
+   * seconds, set the angle from the accelerometer.
    *
-   * @param accel Accelerometer vector in G's.
+   * @param accel Accelerometer vector, in any unit.
    * @param gyro Gyroscope vector in degrees per second.
-   * @param mag Magnetometer vector in Gauss.
    * @param period_sec Time elapsed since the previous sample, in seconds.
    * @return Tilt value in radians, in the range [-PI/2, PI/2].
    */
-  double tilt(Coord3D accel, Coord3D gyro, Coord3D mag, double period_sec)
+  double tilt(Coord3D accel, Coord3D gyro, double period_sec)
   {
-    orientation.setAccelerometerValues(accel.x, accel.y, accel.z);
-    orientation.setGyroscopeDegreeValues(gyro.x, gyro.y, gyro.z, period_sec);
-    orientation.setMagnetometerValues(mag.x, mag.y, mag.z);
-    orientation.update(0.01);
-    return orientation.euler.tilt;
+    orientation.startOrUpdate({accel, gyro, {}}, period_sec, true);
+    const Coord3D up = orientation.up();
+    return std::atan2(up.x, std::hypot(up.y, up.z));
+  }
+
+  /**
+   * @brief Same as `tilt(accel, gyro, period_sec)`, for code that also passes
+   * the magnetometer.
+   *
+   * Gravity alone decides the tilt, so the magnetometer reading is not used.
+   */
+  double tilt(Coord3D accel, Coord3D gyro, Coord3D /*mag*/, double period_sec)
+  {
+    return tilt(accel, gyro, period_sec);
   }
 
   /**
@@ -86,6 +99,16 @@ public:
    * `utils::Smooth`.
    */
   void clear_smooth() { clear(); }
+
+  /**
+   * @brief Forget the orientation and the smoothing history. The next sample
+   * sets the angle again.
+   */
+  void reset()
+  {
+    orientation.reset();
+    clear_smooth();
+  }
 };
 }
 

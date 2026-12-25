@@ -2,13 +2,44 @@
 
 ## Unreleased
 
+### Breaking changes
+
+`Roll` and `Tilt` use an orientation filter of this library in place of IMU_Sensor_Fusion (#67, #79). That library is under the GPL-2.0, and this one is under the MIT licence. The new filter also corrects three problems:
+
+- The gyroscope turned the angles the wrong way on some axes, with every arrangement of the sensor axes we tried except one. On simulated hand motion with right-handed axes, the angles were 30 to 55 degrees off on average (2 degrees now).
+- `Tilt` returned `PI/2 * sin(angle)`. A real tilt of 30 degrees read 45 degrees, and it now reads 30 degrees. Mappings tuned on the earlier values need a new range.
+- The first seconds crept up from 0. The first sample now sets the angle.
+
+`Heading` uses the same axes as `Roll` and `Tilt` (X to the front, Y to the left, Z up). It expected Z down, so on an IMU whose Z axis points up the heading turned the wrong way (east read 270 degrees).
+
+What to change in your code:
+
+- `Heading`: give it the readings of the IMU in the axes of `Roll` and `Tilt`. If your code already converted them to a Z axis that points down, remove the conversion. `Heading::pitch` is now positive when the X axis points up, as in `Tilt`.
+- `IMU_Orientation` is gone. Use `Roll`, `Tilt`, `Heading`, or one of the quaternion filters, or include IMU_Sensor_Fusion in your own project.
+- `Roll::orientation` and `Tilt::orientation` are a `MahonyQuaternionFilter`.
+- The accelerometer and the gyroscope have to use the same right-handed axes (see `OrientationFilter`). On the LSM9DS1, whose axes are left-handed, change the sign of the X axis of both sensors.
+- The magnetometer has no effect on `Roll` and `Tilt` anymore. `roll()` and `tilt()` accept a call without it.
+- In CMake, `puara::gestures` is an interface library, since nothing is left to compile.
+
 ### Added
 
+- `OrientationFilter`, the base class of the three quaternion filters. It adds `startFrom()` (start from the orientation that the accelerometer and the magnetometer show), `updateWithPeriod()` (time step in seconds), `startOrUpdate()` (both in one call) and `up()` (direction of up seen by the device).
+- `Roll::reset()` and `Tilt::reset()`.
 - Arduino examples for `Jab2D`, `Spin3D` and `PointerPlane`.
 - `utils::Numpad::hysteresisRatio` (0.2 by default), the share of `deadzone` that the stick has to go back to return to neutral.
 
+### Changed
+
+- `MadgwickQuaternionFilter`, `MahonyQuaternionFilter` and `KalmanQuaternionFilter` are written again from the published algorithms, with vector operations and a common base class. The members keep their names. The accuracy on simulated motion is the same or slightly better, because each filter applies the gyroscope before it compares the result with the other sensors.
+- `MahonyQuaternionFilter`: the magnetometer weighs as much as the accelerometer. It had half the weight.
+- `MahonyQuaternionFilter::integralFB` is a `Coord3D` (it was a `Quaternion` with an unused `w`).
+- The three filters take the orientation from the accelerometer and the magnetometer after a pause of more than 0.25 seconds, and a time that goes back only restarts their clock.
+- The Madgwick and Mahony filters follow the gyroscope when the accelerometer reads (0, 0, 0). They skipped the sample.
+- The vector and quaternion helpers of `pointer_math` moved to `puara/utils/rotation.h` (namespace `rotation_math`). The `pointer_math` names still work.
+
 ### Fixed
 
+- `KalmanQuaternionFilter`: without a magnetometer, the accelerometer corrects the tilt. The filter ignored the accelerometer in that case and drifted with the gyroscope.
 - `Button`: `tap`, `doubleTap` and `tripleTap` are set for one update, as documented. They stayed set through the next press when it started on the update right after the report, so a fast player had a tap counted several times. Four releases or more now clear the three flags.
 - `utils::Numpad`: a stick resting at the edge of the dead zone no longer alternates between neutral and its direction. `Combo` read those changes as repeated inputs, dashes included.
 - `Rhythm`: the tempo follows a player who speeds up or slows down by more than a quarter of the beat. It kept the earlier tempo until a silence of `timeout` milliseconds. Three similar intervals in a row now set the new pulse, except within 10 % of a multiple or a subdivision of the beat (half notes, eighths, triplets).

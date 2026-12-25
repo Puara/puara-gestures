@@ -32,6 +32,7 @@
 #include <puara/utils/normalizer.h>
 #include <puara/utils/numpad.h>
 #include <puara/utils/rollingminmax.h>
+#include <puara/utils/rotation.h>
 #include <puara/utils/schmitttrigger.h>
 #include <puara/utils/smooth.h>
 #include <puara/utils/threshold.h>
@@ -39,6 +40,7 @@
 #include <puara/utils/kalmanQuaternion.h>
 #include <puara/utils/madgwickQuaternion.h>
 #include <puara/utils/mahonyQuaternion.h>
+#include <puara/utils/orientationFilter.h>
 
 #include <cmath>
 #include <boost/math/constants/constants.hpp>
