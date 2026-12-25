@@ -140,7 +140,7 @@ public:
     else
     {
       distanceDelta = distance - lastDistance;
-      rotationDelta = wrapPi(angle - lastAngle);
+      rotationDelta = std::remainder(angle - lastAngle, 2.0 * M_PI);
       rotation += rotationDelta;
       scale = (referenceDistance > epsilon) ? distance / referenceDistance : 1.0;
       spread = distance - referenceDistance;
@@ -216,20 +216,6 @@ public:
 
 private:
   static constexpr double epsilon = 1e-9;
-
-  /** @brief Wrap an angle difference to (-pi, pi]. */
-  static double wrapPi(double a)
-  {
-    while(a > M_PI)
-    {
-      a -= 2.0 * M_PI;
-    }
-    while(a <= -M_PI)
-    {
-      a += 2.0 * M_PI;
-    }
-    return a;
-  }
 
   /** @brief Set the reference geometry to the current values. */
   void setAnchor()

@@ -146,7 +146,6 @@ public:
     lastTime = 0;
     explicitTimeMs = 0.0;
     touchStartTime = 0.0;
-    touchStartPosition = 0.0;
     travel = 0.0;
   }
 
@@ -168,7 +167,6 @@ private:
         velocity = 0.0;
         direction = 0;
         touchStartTime = nowMs;
-        touchStartPosition = pos;
         travel = 0.0;
         return position;
       }
@@ -201,7 +199,6 @@ private:
   unsigned long long lastTime = 0;
   double explicitTimeMs = 0.0;
   double touchStartTime = 0.0;
-  double touchStartPosition = 0.0;
   double travel = 0.0;
 };
 }

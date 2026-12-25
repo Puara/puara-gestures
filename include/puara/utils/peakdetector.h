@@ -8,7 +8,7 @@
 */
 #pragma once
 
-#include <cmath>
+#include <algorithm>
 
 namespace puara_gestures::utils
 {
@@ -87,69 +87,38 @@ public:
     if(!initialized)
     {
       initialized = true;
-      last = value;
       candidateMax = value;
       candidateMin = value;
       return false;
     }
 
-    if(looking == Rising)
+    // Until the first turn, both kinds of extremum are possible.
+    if(looking != Falling)
     {
-      if(value > candidateMax)
-      {
-        candidateMax = value;
-      }
-      // Turned down by at least delta from the running max: that max was a peak.
-      if(value < candidateMax - delta)
-      {
-        peak = true;
-        peakValue = candidateMax;
-        candidateMin = value;
-        looking = Falling;
-      }
+      candidateMax = std::max(candidateMax, value);
     }
-    else if(looking == Falling)
+    if(looking != Rising)
     {
-      if(value < candidateMin)
-      {
-        candidateMin = value;
-      }
-      // Turned up by at least delta from the running min: that min was a trough.
-      if(value > candidateMin + delta)
-      {
-        trough = true;
-        troughValue = candidateMin;
-        candidateMax = value;
-        looking = Rising;
-      }
-    }
-    else  // Unknown: pick a direction once the signal moves past delta.
-    {
-      if(value > candidateMax)
-      {
-        candidateMax = value;
-      }
-      if(value < candidateMin)
-      {
-        candidateMin = value;
-      }
-      if(value < candidateMax - delta)
-      {
-        peak = true;
-        peakValue = candidateMax;
-        candidateMin = value;
-        looking = Falling;
-      }
-      else if(value > candidateMin + delta)
-      {
-        trough = true;
-        troughValue = candidateMin;
-        candidateMax = value;
-        looking = Rising;
-      }
+      candidateMin = std::min(candidateMin, value);
     }
 
-    last = value;
+    if(looking != Falling && value < candidateMax - delta)
+    {
+      // Turned down by more than delta from the running max, which was a peak.
+      peak = true;
+      peakValue = candidateMax;
+      candidateMin = value;
+      looking = Falling;
+    }
+    else if(looking != Rising && value > candidateMin + delta)
+    {
+      // Turned up by more than delta from the running min, which was a trough.
+      trough = true;
+      troughValue = candidateMin;
+      candidateMax = value;
+      looking = Rising;
+    }
+
     return peak || trough;
   }
 
@@ -165,7 +134,6 @@ public:
     troughValue = 0.0;
     initialized = false;
     looking = Unknown;
-    last = 0.0;
     candidateMax = 0.0;
     candidateMin = 0.0;
   }
@@ -180,7 +148,6 @@ private:
 
   bool initialized = false;
   Direction looking = Unknown;
-  double last = 0.0;
   double candidateMax = 0.0;
   double candidateMin = 0.0;
 };

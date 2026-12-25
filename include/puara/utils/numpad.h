@@ -47,8 +47,18 @@ namespace puara_gestures::utils
 class Numpad
 {
 public:
-  /** @brief Distance from the centre below which the stick is neutral (5). */
+  /** @brief Distance from the centre at which the stick leaves neutral (5). */
   double deadzone = 0.5;
+
+  /**
+   * @brief Share of `deadzone` that the stick has to go back to return to
+   * neutral, from 0 to 1.
+   *
+   * With the default values the stick leaves neutral at 0.5 and returns to it
+   * below 0.4, so the output does not flicker when the stick rests at the edge
+   * of the dead zone.
+   */
+  double hysteresisRatio = 0.2;
 
   /**
    * @brief Margin added to both edges of the current direction, in degrees.
@@ -89,8 +99,10 @@ public:
     const double up = invertY ? -y : y;
     const double radius = std::hypot(right, up);
 
+    const double edge = value == 5 ? deadzone : deadzone * (1.0 - hysteresisRatio);
+
     // Written so that NaN gives the neutral direction.
-    if(!(radius >= deadzone && radius > 0.0))
+    if(!(radius >= edge && radius > 0.0))
       return store(5);
 
     // Counter-clockwise from the right, in degrees.

@@ -272,3 +272,51 @@ TEST_CASE("Rhythm descriptor reset() behaves like a fresh detector",
   CHECK(used.bar == 1);
   CHECK(used.beat == 1);
 }
+
+TEST_CASE("Rhythm descriptor follows a new tempo after three similar intervals",
+          "[descriptors][rhythm]")
+{
+  for(long newInterval : {630L, 700L, 850L, 300L, 360L})
+  {
+    CAPTURE(newInterval);
+    Rhythm rhythm;
+    // The taps end at `t`, one beat of 500 ms before the first new interval.
+    long t = tapRhythm(rhythm, 6, 500);
+    rhythm.update(1, t);
+    rhythm.update(0, t + 2);
+    REQUIRE(rhythm.tempo == Catch::Approx(120.0));
+
+    // Two new intervals could still be an ornament.
+    tapRhythm(rhythm, 2, newInterval, t + newInterval);
+    CHECK(rhythm.tempo == Catch::Approx(120.0));
+
+    tapRhythm(rhythm, 1, newInterval, t + 3 * newInterval);
+    CHECK(rhythm.period == Catch::Approx(static_cast<double>(newInterval)));
+    CHECK(rhythm.figure == Catch::Approx(1.0));
+  }
+}
+
+TEST_CASE("Rhythm descriptor keeps the tempo through subdivisions and mixed figures",
+          "[descriptors][rhythm]")
+{
+  // Runs of eighths, triplets, sixteenths and half notes.
+  for(long interval : {250L, 167L, 125L, 1000L})
+  {
+    CAPTURE(interval);
+    Rhythm rhythm;
+    long t = tapRhythm(rhythm, 6, 500);
+    tapRhythm(rhythm, 9, interval, t);
+    CHECK(rhythm.tempo == Catch::Approx(120.0));
+  }
+
+  // A swing pattern (long, short) never repeats an interval.
+  Rhythm swing;
+  long t = tapRhythm(swing, 6, 500);
+  for(int i = 0; i < 8; ++i)
+  {
+    swing.update(1, t);
+    swing.update(0, t + 2);
+    t += i % 2 == 0 ? 335 : 165;
+  }
+  CHECK(swing.tempo == Catch::Approx(120.0));
+}

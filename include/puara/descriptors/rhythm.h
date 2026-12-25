@@ -27,21 +27,25 @@ namespace puara_gestures
    * afterwards). From the timing of successive onsets it derives:
    *   - `interval`  : the last inter-onset interval (IOI) in milliseconds;
    *   - `frequency` : instantaneous onset rate in Hz (`1000 / interval`);
-   *   - `period`    : a smoothed estimate of the underlying beat/pulse (ms);
+   *   - `period`    : a smoothed estimate of the underlying beat/pulse (ms),
+   *                   which follows a new tempo after three similar intervals;
    *   - `tempo`     : the beat tempo in BPM (`60000 / period`);
    *   - `figure`    : the last IOI expressed relative to the beat
    *                   (1.0 = beat, 0.5 = half a beat, 2.0 = two beats);
    *   - `subdivision`: how many equal parts the last IOI splits the beat into
    *                   (2 = eighths, 3 = triplet, 4 = sixteenths, 1 = on/over the beat);
    *   - `beat` / `bar`: the current beat position inside the bar and the bar
-   *                   count, advanced by elapsed time using the estimated period;
+   *                   count, advanced on each onset by the time since the
+   *                   previous one;
    *   - `timeSignatureNumerator` / `timeSignatureDenominator`: the working
    *                   meter, optionally re-estimated from bar-length gaps.
    *
-   * Only integer/double/bool state is used and the IOI history lives in a
-   * fixed-size C array, so `Rhythm` is header-only and Arduino-friendly (no
-   * STL containers, no Boost, no dynamic allocation). Timing uses the same
-   * monotonic clock as @ref Button
+   * Taps at half or twice the tempo count as eighths or half notes, so
+   * `tempo` stays where it was. Call `reset()` to start from a new pulse.
+   *
+   * `Rhythm` keeps a few numbers and no history, so it is header-only and
+   * Arduino-friendly (no containers, no Boost, no dynamic allocation). Timing
+   * uses the same monotonic clock as @ref Button
    * (`puara_gestures::utils::getCurrentTimeMilliseconds()`), which makes it
    * work identically whether `update()` is called from an Arduino `loop()`,
    * a dedicated thread, or an ossia score process callback. The
@@ -261,6 +265,9 @@ public:
 
   /**
    * @brief Clear all state, keeping the current configuration.
+   *
+   * A `timeSignatureNumerator` that `estimateTimeSignature` changed keeps its
+   * last value.
    */
   void reset()
   {
@@ -268,6 +275,8 @@ public:
     lastOnsetTime = 0;
     haveLastOnset = false;
     onsetsSinceBar = 0;
+    newPeriod = 0.0;
+    newPeriodCount = 0;
     onset = false;
     onsetCount = 0;
     interval = 0.0;
@@ -316,6 +325,7 @@ private:
       beat = 0;
       phase = 0.0;
       onsetsSinceBar = 1;
+      newPeriodCount = 0;
       return;
     }
 
@@ -328,13 +338,7 @@ private:
     }
     else
     {
-      // Only fold intervals that look like a beat into the pulse estimate,
-      // so subdivided taps (eighths, triplets) do not drag the tempo around.
-      double ratio = interval / period;
-      if(std::fabs(ratio - 1.0) < 0.25)
-      {
-        period = smoothing * period + (1.0 - smoothing) * interval;
-      }
+      trackPulse(interval);
     }
 
     tempo = period > 0.0 ? 60000.0 / period : 0.0;
@@ -343,6 +347,63 @@ private:
 
     advanceBeats(interval);
     estimateMeter(interval);
+  }
+
+  /** Largest relative difference between two intervals of the same beat. */
+  static constexpr double beatTolerance = 0.25;
+  /** Largest relative difference between a figure and an exact one. */
+  static constexpr double figureTolerance = 0.1;
+  /** Similar intervals in a row that make a new tempo. */
+  static constexpr int intervalsForNewTempo = 3;
+
+  static bool similar(double a, double b)
+  {
+    return std::fabs(a / b - 1.0) < beatTolerance;
+  }
+
+  /**
+   * @brief Fold the last interval into the pulse estimate.
+   *
+   * An interval close to the beat adjusts it. Subdivisions and multiples of
+   * the beat (eighths, triplets, half notes, within 10 %) leave it alone, and so
+   * does any interval shorter than about a fifth of the beat. Three similar
+   * intervals in a row that fit neither case mean that the player changed the
+   * tempo, and the pulse restarts from them.
+   */
+  void trackPulse(double elapsed)
+  {
+    if(similar(elapsed, period))
+    {
+      period = smoothing * period + (1.0 - smoothing) * elapsed;
+      newPeriodCount = 0;
+      return;
+    }
+
+    // Beats in the interval, or parts of the beat when it is shorter than one.
+    const double parts = elapsed > period ? elapsed / period : period / elapsed;
+    const double wholeParts = std::round(parts);
+    if(wholeParts >= 2.0 && std::fabs(parts / wholeParts - 1.0) < figureTolerance)
+    {
+      newPeriodCount = 0;
+      return;
+    }
+
+    if(newPeriodCount > 0 && similar(elapsed, newPeriod))
+    {
+      newPeriod = smoothing * newPeriod + (1.0 - smoothing) * elapsed;
+      newPeriodCount++;
+    }
+    else
+    {
+      newPeriod = elapsed;
+      newPeriodCount = 1;
+    }
+
+    if(newPeriodCount == intervalsForNewTempo)
+    {
+      period = newPeriod;
+      newPeriodCount = 0;
+    }
   }
 
   /**
@@ -419,6 +480,8 @@ private:
   bool active = false;         ///< Currently above threshold (for edge detection).
   bool haveLastOnset = false;  ///< Whether lastOnsetTime holds a real onset.
   long lastOnsetTime = 0;      ///< Timestamp of the previous onset (ms).
+  double newPeriod = 0.0;      ///< Period of a possible new tempo (ms).
+  int newPeriodCount = 0;      ///< Intervals in a row that agree on newPeriod.
   double phase = 0.0;          ///< Beat phase accumulator (ms).
   int onsetsSinceBar = 0;      ///< Onsets counted since the last detected bar gap.
 };

@@ -97,7 +97,7 @@ public:
   double filter(double value)
   {
     unsigned long long now = utils::getCurrentTimeMicroseconds();
-    double dt = defaultRate;
+    double dt = defaultPeriod;
     if(initialized && now > lastTime)
     {
       dt = static_cast<double>(now - lastTime) / 1e6;
@@ -173,6 +173,6 @@ private:
   unsigned long long lastTime = 0;
   double xPrev = 0.0;
   double dxPrev = 0.0;
-  double defaultRate = 1.0 / 60.0;  ///< dt assumed for the first clocked sample.
+  double defaultPeriod = 1.0 / 60.0;  ///< dt assumed for the first clocked sample.
 };
 }

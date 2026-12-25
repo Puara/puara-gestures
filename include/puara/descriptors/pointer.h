@@ -273,7 +273,8 @@ public:
    * @brief Smoothing time constant in seconds (0 turns it off).
    *
    * The output moves toward the new direction along the sphere and covers
-   * 63 % of the angle in this time. It needs `dt` in `update()`.
+   * 63 % of the angle in this time. It needs `dt` in `update()`. The first
+   * update goes to its direction at once.
    */
   double smoothing = 0.0;
 
@@ -310,7 +311,7 @@ public:
     if(!aligning)
     {
       Coord3D target = pointer_math::rotate(m_calibration, rawDirection);
-      if(smoothing > 0.0 && dt > 0.0)
+      if(m_hasDirection && smoothing > 0.0 && dt > 0.0)
       {
         direction = pointer_math::slerp(direction, target, 1.0 - std::exp(-dt / smoothing));
       }
@@ -318,6 +319,7 @@ public:
       {
         direction = target;
       }
+      m_hasDirection = true;
       refreshAngles();
     }
     return direction;
@@ -405,10 +407,13 @@ public:
     aligning = false;
     rawDirection = pointer_math::normalize(axis);
     snap();
+    m_hasDirection = false;
   }
 
 private:
   Quaternion m_calibration{};
+  /** False until the first update, which has no earlier direction to glide from. */
+  bool m_hasDirection = false;
 
   void refreshAngles() { pointer_math::azimuthElevation(direction, azimuth, elevation); }
 
