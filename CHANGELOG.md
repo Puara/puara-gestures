@@ -29,6 +29,8 @@ What to change in your code:
 - `utils::ImuCalibration`, which corrects the magnetometer, the accelerometer, and the turn between their axes from one movement (#78). `disturbed()` detects a magnet or steel near the device. We tested it on simulated IMUs with an accelerometer offset of about 40 mg, axes turned by about 3 degrees, and the magnetic field of Montreal. The median error of the heading was 1.7 degrees, against 9.2 degrees with `Embedded_Magnetometer_Calibration`. We have not tested it on an instrument yet.
 - `utils::EllipsoidCalibration`, the part of `ImuCalibration` that calibrates one sensor (a magnetometer or an accelerometer) by fitting an ellipsoid to its readings. It refuses a calibration when the readings miss some directions or are not on an ellipsoid.
 - `utils::Zones`, which divides the range of a signal into numbered zones without flickering at the edges (#164). It turns a pressure or a position into inputs for `Combo`, or a slider into a choice of presets.
+- `Combo::group()` and `Combo::set()`, for an input that is in one state among several (a touch zone, a hand shape). A new state ends the previous one, and `zone1&jab` accepts a jab at any time while the zone lasts (#164).
+- `Combo::value()`, the value of each step of the command that fired. `press()`, `event()`, and `set()` accept it after the time (#164).
 - `OrientationFilter`, the base class of the three quaternion filters. It adds `startFrom()` (start from the orientation that the accelerometer and the magnetometer show), `updateWithPeriod()` (time step in seconds), `startOrUpdate()` (both in one call) and `up()` (direction of up seen by the device).
 - `Roll::reset()` and `Tilt::reset()`.
 - Arduino examples for `Jab2D`, `Spin3D` and `PointerPlane`.
