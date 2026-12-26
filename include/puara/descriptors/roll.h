@@ -29,7 +29,8 @@ namespace puara_gestures
  * A @ref MahonyQuaternionFilter follows fast turns with the gyroscope and
  * corrects it with the accelerometer, so accelerations of the hand move the
  * angle much less than with an accelerometer alone. @ref OrientationFilter
- * describes the axes the sensors have to use.
+ * describes the axes the sensors have to use. For a sensor mounted at an angle,
+ * see `tare()`.
  *
  * The class also has helpers that unwrap, smooth and wrap the angle.
  *
@@ -141,6 +142,16 @@ public:
   {
     return roll(accel, gyro, period_sec);
   }
+
+  /**
+   * @brief Make the current pose the level one: the roll becomes PI/2, as for a
+   * device that lies flat.
+   *
+   * The next call of `roll()` applies it. Hold the device still. The pose is in
+   * `orientation.neutral`, which `reset()` keeps.
+   * @see utils::NeutralPose
+   */
+  void tare() { orientation.tare(); }
 
   /**
    * @brief Unwrap a roll value to avoid discontinuities.

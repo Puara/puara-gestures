@@ -8,6 +8,7 @@
 
 #include <puara/structs.h>
 #include <puara/utils/chrono.h>
+#include <puara/utils/neutralPose.h>
 #include <puara/utils/rotation.h>
 
 #include <algorithm>
@@ -44,15 +45,27 @@ namespace puara_gestures
  * points up and x points to the magnetic north. Without a magnetometer the
  * direction of x is arbitrary and drifts.
  *
+ * Two calibrations change what the filter returns, without disturbing its
+ * calculations. `tare()` makes the current pose level, for a sensor mounted at
+ * an angle. `center()` makes the current heading 0.
+ *
  * @ingroup puara_gestures_utils
  */
 class OrientationFilter
 {
 public:
-  /** @brief Current orientation (see `getQuaternion()`). */
+  /** @brief Orientation of the sensor, before the calibrations (see `getQuaternion()`). */
   Quaternion quaternion{};
   /** @brief Time of the last update, in microseconds (0 before the first one). */
   uint64_t lastUpdateMicros = 0;
+
+  /** @brief Pose that reads as level, set by `tare()`. Assign `{}` to remove it. */
+  utils::NeutralPose neutral;
+  /**
+   * @brief Heading that reads as 0, set by `center()`. In radians,
+   * counterclockwise seen from above.
+   */
+  double frontHeading = 0.0;
 
   OrientationFilter() = default;
   OrientationFilter(const OrientationFilter&) = default;
@@ -61,12 +74,14 @@ public:
 
   /**
    * @brief Return to the identity orientation and forget the last time, so the
-   * next update only stores the time. The configuration stays.
+   * next update only stores the time. The configuration and the neutral pose
+   * stay. The heading of `center()` goes back to 0.
    */
   virtual void reset()
   {
     quaternion = {};
     lastUpdateMicros = 0;
+    frontHeading = 0.0;
     started = false;
   }
 
@@ -88,7 +103,7 @@ public:
     {
       return false;
     }
-    quaternion = measure({}, imu.accl, imu.magn);
+    quaternion = rotation_math::orientationFrom(imu.accl, imu.magn);
     started = true;
     return true;
   }
@@ -150,7 +165,7 @@ public:
     {
       if(!isZero(imu.accl))
       {
-        quaternion = measure(quaternion, imu.accl, imu.magn);
+        quaternion = rotation_math::orientationFrom(imu.accl, imu.magn, quaternion);
       }
       return true;
     }
@@ -174,20 +189,52 @@ public:
   }
 
   /**
-   * @brief Current orientation as a unit quaternion (w, x, y, z).
+   * @brief Declare that the device is level in its current pose.
+   *
+   * It corrects a sensor mounted at an angle, or sets the rest pose of the
+   * performer. The correction follows the device when it turns. Hold the device
+   * still, and call it before `center()`, because it can change the heading.
+   * @see utils::NeutralPose
+   */
+  void tare() { neutral.setLevel(seenByDevice({0.0, 0.0, 1.0})); }
+
+  /**
+   * @brief Declare that the device faces the front: its heading becomes 0.
+   *
+   * The heading is the direction of the X axis, seen from above, so X has to be
+   * far from vertical. Without a magnetometer the heading drifts, and calling
+   * this function again corrects it.
+   */
+  void center()
+  {
+    const Coord3D front = rotation_math::rotate(neutral.apply(quaternion), {1.0, 0.0, 0.0});
+    frontHeading = std::atan2(front.y, front.x);
+  }
+
+  /**
+   * @brief Current orientation as a unit quaternion (w, x, y, z), with the
+   * calibrations of `tare()` and `center()`.
    *
    * It rotates device coordinates into the room described above. See the
    * section on sensor fusion filters in docs/pointer.md before feeding it to
    * @ref Pointer.
    */
-  const Quaternion& getQuaternion() const { return quaternion; }
+  Quaternion getQuaternion() const
+  {
+    return rotation_math::multiply(
+        rotation_math::axisAngle({0.0, 0.0, 1.0}, -frontHeading),
+        neutral.apply(quaternion));
+  }
 
-  /** @brief Direction of up, in device coordinates (unit vector). */
-  Coord3D up() const { return seenByDevice({0.0, 0.0, 1.0}); }
+  /**
+   * @brief Direction of up, in device coordinates (unit vector). It is
+   * (0, 0, 1) in the pose of `tare()`.
+   */
+  Coord3D up() const { return neutral.apply(seenByDevice({0.0, 0.0, 1.0})); }
 
   /**
    * @brief Orientation as roll (about X), pitch (about Y) and yaw (about Z),
-   * in radians, from the current quaternion (Z-Y-X order).
+   * in radians, from `getQuaternion()` (Z-Y-X order).
    *
    * They are 0 for a device that lies flat and grow in the direction of the
    * right-hand rule. @ref Roll and @ref Tilt use other conventions: this roll is
@@ -196,7 +243,7 @@ public:
    */
   void getEulerRadians(double& roll, double& pitch, double& yaw) const
   {
-    const auto& [w, x, y, z] = quaternion;
+    const auto [w, x, y, z] = getQuaternion();
     roll = std::atan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y));
     pitch = std::asin(std::clamp(2.0 * (w * y - z * x), -1.0, 1.0));
     yaw = std::atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z));
@@ -224,7 +271,7 @@ protected:
 
   static bool isZero(const Coord3D& v) { return v.x == 0.0 && v.y == 0.0 && v.z == 0.0; }
 
-  /** @brief A room direction, in device coordinates. */
+  /** @brief A room direction, in the axes of the sensor. */
   Coord3D seenByDevice(const Coord3D& room) const
   {
     return rotation_math::rotate(rotation_math::conjugate(quaternion), room);
@@ -243,7 +290,7 @@ protected:
   Coord3D error(const Coord3D& accl, const Coord3D& magn) const
   {
     using namespace rotation_math;
-    const Coord3D gravityError = cross(normalize(accl), up());
+    const Coord3D gravityError = cross(normalize(accl), seenByDevice({0.0, 0.0, 1.0}));
     if(isZero(magn))
     {
       return gravityError;
@@ -252,30 +299,6 @@ protected:
     const Coord3D field = rotate(quaternion, measured);
     const Coord3D expected = seenByDevice({std::hypot(field.x, field.y), 0.0, field.z});
     return add(gravityError, cross(measured, expected));
-  }
-
-  /**
-   * @brief Orientation that agrees with the accelerometer and the
-   * magnetometer.
-   * @param guess Orientation that gives the heading when `magn` is (0, 0, 0).
-   * @param accl Accelerometer reading, different from (0, 0, 0).
-   * @param magn Magnetometer reading.
-   */
-  static Quaternion
-  measure(const Quaternion& guess, const Coord3D& accl, const Coord3D& magn)
-  {
-    using namespace rotation_math;
-    const Coord3D upNow = rotate(guess, normalize(accl));
-    const Quaternion level
-        = multiply(rotationBetween(upNow, {0.0, 0.0, 1.0}), guess);
-
-    const Coord3D field = rotate(level, magn);
-    if(field.x == 0.0 && field.y == 0.0)
-    {
-      return level;
-    }
-    const double heading = std::atan2(field.y, field.x);
-    return multiply(axisAngle({0.0, 0.0, 1.0}, -heading), level);
   }
 
 private:

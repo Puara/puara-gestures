@@ -29,6 +29,7 @@
 #include <puara/utils/maprange.h>
 #include <puara/utils/oneeuro.h>
 #include <puara/utils/peakdetector.h>
+#include <puara/utils/neutralPose.h>
 #include <puara/utils/normalizer.h>
 #include <puara/utils/numpad.h>
 #include <puara/utils/rollingminmax.h>

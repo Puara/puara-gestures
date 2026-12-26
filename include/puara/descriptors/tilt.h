@@ -27,7 +27,8 @@ namespace puara_gestures
  * A @ref MahonyQuaternionFilter follows fast turns with the gyroscope and
  * corrects it with the accelerometer, so accelerations of the hand move the
  * angle much less than with an accelerometer alone. @ref OrientationFilter
- * describes the axes the sensors have to use.
+ * describes the axes the sensors have to use. For a sensor mounted at an angle,
+ * see `tare()`.
  *
  * Example:
  * @code{.cpp}
@@ -91,6 +92,15 @@ public:
   {
     return tilt(accel, gyro, period_sec);
   }
+
+  /**
+   * @brief Make the current pose the level one: the tilt becomes 0.
+   *
+   * The next call of `tilt()` applies it. Hold the device still. The pose is in
+   * `orientation.neutral`, which `reset()` keeps.
+   * @see utils::NeutralPose
+   */
+  void tare() { orientation.tare(); }
 
   /**
    * @brief Clear the internal smoothing history.

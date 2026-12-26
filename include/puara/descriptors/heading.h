@@ -50,6 +50,9 @@ namespace puara_gestures
    * doubles only, no STL/Boost/allocation, so it behaves identically in an
    * Arduino `loop()`, a thread, or an ossia score process.
    *
+   * `center()` makes the current direction 0 (or another heading), and
+   * `tare()` corrects a sensor mounted at an angle.
+   *
    * @note The magnetometer must be calibrated (hard/soft-iron) for the
    * heading to be accurate (see the magnetometer calibration utilities).
    *
@@ -104,6 +107,13 @@ public:
 
   /** @brief Magnetic declination in degrees, added to map magnetic to true north. */
   double declination = 0.0;
+  /** @brief Degrees added after the declination, set by `center()`. */
+  double offset = 0.0;
+  /**
+   * @brief Pose that reads as level, set by `tare()`. It corrects the
+   * accelerometer and the magnetometer. Assign `{}` to remove it.
+   */
+  utils::NeutralPose neutral;
 
   // --- Outputs -------------------------------------------------------------
 
@@ -131,6 +141,10 @@ public:
    */
   double update(Coord3D accl, Coord3D magn)
   {
+    reading = accl;
+    accl = neutral.apply(accl);
+    magn = neutral.apply(magn);
+
     // The accelerometer shows which way is up.
     roll = std::atan2(accl.y, accl.z);
     pitch = std::atan2(accl.x, std::hypot(accl.y, accl.z));
@@ -144,14 +158,7 @@ public:
     // The field points to the north, so north on the left means facing east.
     const double yaw = std::atan2(left, front); // radians, (-pi, pi]
 
-    double degrees = yaw * (180.0 / M_PI) + declination;
-    degrees = std::fmod(degrees, 360.0);
-    if(degrees < 0.0)
-    {
-      degrees += 360.0;
-    }
-    heading = degrees;
-    heading_radians = degrees * (M_PI / 180.0);
+    setHeading(yaw * (180.0 / M_PI) + declination + offset);
     return heading;
   }
 
@@ -181,6 +188,27 @@ public:
   }
 
   /**
+   * @brief Declare that the device now faces `degrees`, 0 by default.
+   *
+   * It changes `offset`, so the next headings count from there.
+   */
+  void center(double degrees = 0.0)
+  {
+    offset = std::remainder(offset + degrees - heading, 360.0);
+    setHeading(degrees);
+  }
+
+  /**
+   * @brief Make the pose of the last update the level one.
+   *
+   * The next update applies it. Hold the device still, and call it before
+   * `center()`, because it can change the heading. It does nothing before the
+   * first update.
+   * @see utils::NeutralPose
+   */
+  void tare() { neutral.setLevel(reading); }
+
+  /**
    * @brief Get the current heading.
    * @return The latest heading in degrees.
    */
@@ -197,7 +225,7 @@ public:
     return 1;
   }
 
-  /** @brief Reset the computed outputs. */
+  /** @brief Reset the computed outputs. The calibrations stay. */
   void reset()
   {
     heading = 0.0;
@@ -208,5 +236,18 @@ public:
 
 private:
   const Imu9Axis* tied_data{};
+  /** Last accelerometer reading, before the correction. */
+  Coord3D reading{};
+
+  void setHeading(double degrees)
+  {
+    degrees = std::fmod(degrees, 360.0);
+    if(degrees < 0.0)
+    {
+      degrees += 360.0;
+    }
+    heading = degrees;
+    heading_radians = degrees * (M_PI / 180.0);
+  }
 };
 }

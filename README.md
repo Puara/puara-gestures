@@ -140,6 +140,7 @@ The descriptors share these conventions:
 - `circularbuffer.h`: fixed-size history storage
 - `blobDetector.h`: contiguous touched regions (blobs) in a 1D touch array, with their start, size and centre
 - `chrono.h`: the monotonic clock the descriptors use (milliseconds and microseconds)
+- `neutralPose.h`: correction of a sensor that is mounted at an angle, used by the `tare()` of the orientation descriptors
 - `gyroCalibration.h`: gyroscope bias from readings taken at rest, with a check that the device did not move
 - `calibration.h` (`magnetometerCalibration_MinMaxScaling.h`): magnetometer hard-iron bias and soft-iron scaling from the minimum and maximum of each axis (needs Eigen)
 - `madgwickQuaternion.h`, `mahonyQuaternion.h` and `kalmanQuaternion.h`: orientation quaternions fused from 9-DoF IMU data, or from 6-DoF data when the magnetometer reads zero

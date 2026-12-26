@@ -29,6 +29,8 @@ namespace puara_gestures
  * @ref Roll also read a gyroscope and stay close to the real angles while the
  * device moves.
  *
+ * For a sensor mounted at an angle, see `tare()`.
+ *
  * It can optionally use a tied `Coord3D` pointer so the caller may update raw
  * IMU data externally and then call `update()` without parameters.
  *
@@ -67,6 +69,9 @@ namespace puara_gestures
 class Tilt_Roll
 {
 public:
+  /** @brief Pose that reads as level, set by `tare()`. Assign `{}` to remove it. */
+  utils::NeutralPose neutral;
+
   Tilt_Roll() noexcept
       : tied_x(nullptr)
       , tied_y(nullptr)
@@ -100,11 +105,14 @@ public:
    */
   int update(double accelx, double accely, double accelz)
   {
+    reading = {accelx, accely, accelz};
+    const Coord3D accel = neutral.apply(reading);
+
     // calculate polar representation of accelerometer data
-    roll = atan2(accelz, accely);
-    magnitude = sqrt(pow(accelz, 2) + pow(accely, 2));
-    tilt = atan2(accelx, magnitude);
-    magnitude = sqrt(pow(accelx, 2) + pow(magnitude, 2));
+    roll = atan2(accel.z, accel.y);
+    magnitude = sqrt(pow(accel.z, 2) + pow(accel.y, 2));
+    tilt = atan2(accel.x, magnitude);
+    magnitude = sqrt(pow(accel.x, 2) + pow(magnitude, 2));
     magnitude *= 0.00390625;
 
     return 1;
@@ -141,6 +149,16 @@ public:
       return 0;
     }
   }
+
+  /**
+   * @brief Make the pose of the last update the level one: the tilt becomes 0
+   * and the roll PI/2, as for a device that lies flat.
+   *
+   * The next update applies it. Hold the device still. It does nothing before
+   * the first update.
+   * @see utils::NeutralPose
+   */
+  void tare() { neutral.setLevel(reading); }
 
   /**
    * @brief Get the current tilt/roll orientation values.
@@ -193,6 +211,8 @@ private:
   double roll = 0;
   double tilt = 0;
   double magnitude = 0;
+  /** Last accelerometer reading, before the correction. */
+  Coord3D reading{};
 };
 
 using three_dof_tilt_roll = Tilt_Roll;

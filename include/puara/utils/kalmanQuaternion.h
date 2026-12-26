@@ -89,7 +89,7 @@ protected:
   {
     const double gain
         = std::clamp(processNoise / (processNoise + measurementNoise), 0.0, 1.0);
-    const Quaternion measured = measure(quaternion, accl, magn);
+    const Quaternion measured = rotation_math::orientationFrom(accl, magn, quaternion);
     quaternion = rotation_math::slerp(quaternion, measured, gain);
   }
 };

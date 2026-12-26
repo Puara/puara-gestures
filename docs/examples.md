@@ -120,6 +120,36 @@ double r = roll.roll(accel, gyro, period);
 
 `roll.unwrap(r)` removes the jump at half a turn, so that several turns keep counting. `smooth()` averages the last 50 values, which makes the angle steadier and delays it. Each class runs its own `MahonyQuaternionFilter`, which also learns the bias of the gyroscope. The accelerometer and the gyroscope have to use the same right-handed axes (see [`OrientationFilter`](../include/puara/utils/orientationFilter.h)).
 
+## Neutral pose and heading zero
+
+`tare()` makes the current pose the level one. Use it when the sensor is mounted at an angle in the instrument, or when the performer does not hold the instrument flat. `Tilt`, `Roll`, `Tilt_Roll`, `Heading`, and the orientation filters have it. `center()` makes the current heading 0, in `Heading` and in the filters.
+
+```cpp
+// when the performer presses a button, with the instrument at rest:
+tilt.tare();                // the tilt reads 0 in this pose
+roll.tare();                // the roll reads PI/2, as for a device that lies flat
+heading.tare();             // first, because it can change the heading
+heading.update(accel, magn);
+heading.center();           // this direction reads 0
+```
+
+`tare()` takes the front from the X axis of the sensor. For a sensor that is also turned to a side or upright, show both the level pose and the front, and copy the result into the descriptors:
+
+```cpp
+puara_gestures::utils::NeutralPose mounting;
+
+mounting.setLevel(readAccel()); // the instrument lies flat, at rest
+// then, with the front of the instrument raised by about 30 degrees:
+if(mounting.setFront(readAccel()))
+{
+  tilt.orientation.neutral = mounting;
+  roll.orientation.neutral = mounting;
+  heading.neutral = mounting;
+}
+```
+
+Save `mounting.rotation` and `mounting.front` to restore the calibration after a restart.
+
 ## BrushRubDetector
 
 A brushing stroke and a rubbing movement along a strip, from a position between 0 and 1. A step larger than 1 counts as no movement, so scale the readings of a sensor that counts from 0 to 1023.
