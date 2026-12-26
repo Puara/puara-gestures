@@ -86,10 +86,44 @@ puara_gestures::Heading heading(&imu);
 heading.declination = -14.5; // your local magnetic declination, degrees
 
 imu.accl = readAccel();
-imu.magn = readMag(); // calibrate the magnetometer for accuracy
+imu.magn = readMag(); // calibrated, see below
 heading.update();
 double bearing = heading.heading; // degrees, 0 = north, 90 = east
 ```
+
+A heading multiplies the errors of its sensors. In Montreal, 1 degree of error in the magnetometer or in the accelerometer can turn the heading by almost 3 degrees. `ImuCalibration` corrects the magnets and the steel of the instrument, the offset of the accelerometer, and the turn between the axes of the two sensors:
+
+```cpp
+puara_gestures::utils::ImuCalibration calibration;
+
+// while the performer turns the instrument slowly in every direction,
+// for about 30 seconds:
+calibration.add(readImu());
+
+// then, once. It returns false when the readings are not good enough:
+bool good = calibration.fit();
+
+// on every reading:
+imu = calibration.apply(readImu());
+```
+
+After a success, compare `calibration.inclination` to the inclination of the magnetic field in your city (about 70 degrees in Montreal). When `fit()` returns false, these values tell why:
+
+| Large value | Cause |
+|---|---|
+| `calibration.accl.error` | the movement was too fast |
+| `calibration.magn.error` | metal nearby disturbed the readings |
+| `accl.uncertainty`, `magn.uncertainty`, or `uncertainty` | some directions are missing |
+
+A speaker or a steel structure near the performer turns the heading, and a calibration cannot correct it. `disturbed()` detects it, and an orientation filter can then follow the gyroscope until the field is right again:
+
+```cpp
+if(calibration.disturbed(imu.magn, filter.quaternion))
+  imu.magn = {};
+filter.update(imu);
+```
+
+For a magnetometer alone, use `utils::EllipsoidCalibration`.
 
 ## Tilt_Roll
 
