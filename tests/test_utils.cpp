@@ -1332,3 +1332,80 @@ TEST_CASE("Numpad reports changes, and handles its limits", "[utils][numpad]")
     REQUIRE(pad.update(0.0, 0.0) == 5);
     REQUIRE(pad.update(0.01, 0.0) == 6);
 }
+
+// zones.h
+
+TEST_CASE("Zones divides a range into zones of the same width", "[utils][zones]")
+{
+    const struct { double signal; int expected; } values[] = {
+        {-5.0, 0}, {0.0, 0}, {0.24, 0}, {0.25, 1}, {0.49, 1},
+        {0.5, 2}, {0.75, 3}, {1.0, 3}, {7.0, 3}};
+    for(const auto& v : values)
+    {
+        CAPTURE(v.signal);
+        puara_gestures::utils::Zones zones(0.0, 1.0, 4);
+        CHECK(zones.value == -1);
+        CHECK(zones.update(v.signal) == v.expected);
+        CHECK(zones.value == v.expected);
+        CHECK(zones.changed);
+    }
+
+    // From -10 (zone 2) to 20 (zone 0).
+    puara_gestures::utils::Zones reversed(20.0, -10.0, 3);
+    CHECK(reversed.update(19.0) == 0);
+    CHECK(reversed.update(5.0) == 1);
+    CHECK(reversed.update(-9.0) == 2);
+}
+
+TEST_CASE("Zones does not flicker at an edge", "[utils][zones]")
+{
+    puara_gestures::utils::Zones zones(0.0, 1.0, 4);
+    zones.update(0.24);
+    int changes = 0;
+    for(int i = 0; i < 100; ++i)
+    {
+        zones.update(i % 2 ? 0.23 : 0.27);
+        changes += zones.changed;
+    }
+    CHECK(changes == 0);
+
+    // The margin is a fifth of a zone (0.05) on both sides of the edge.
+    CHECK(zones.update(0.29) == 0);
+    CHECK(zones.update(0.31) == 1);
+    CHECK(zones.changed);
+    CHECK(zones.update(0.31) == 1);
+    CHECK_FALSE(zones.changed);
+    CHECK(zones.update(0.21) == 1);
+    CHECK(zones.update(0.19) == 0);
+
+    // A fast move skips zones, and arrives even without the margin.
+    CHECK(zones.update(0.76) == 3);
+    CHECK(zones.update(0.24) == 0);
+
+    zones.hysteresisRatio = 0.0;
+    CHECK(zones.update(0.25) == 1);
+    CHECK(zones.update(0.24) == 0);
+}
+
+TEST_CASE("Zones survives odd values", "[utils][zones]")
+{
+    puara_gestures::utils::Zones zones(0.0, 1.0, 4);
+    CHECK(zones.update(std::nan("")) == -1);
+    CHECK_FALSE(zones.changed);
+    zones.update(0.9);
+    CHECK(zones.update(std::nan("")) == 3);
+    CHECK_FALSE(zones.changed);
+
+    // Fewer zones than the current one.
+    zones.count = 2;
+    CHECK(zones.update(0.9) == 1);
+    CHECK(zones.changed);
+    zones.count = 0;
+    CHECK(zones.update(0.9) == 0);
+    CHECK(zones.update(0.1) == 0);
+
+    zones.reset();
+    CHECK(zones.value == -1);
+    CHECK(zones.count == 0);
+    CHECK_FALSE(zones.changed);
+}
