@@ -115,6 +115,39 @@ void loop()
 }
 ```
 
+### Zones
+
+A pressure, a distance, or the position of a finger can take part in a sequence too. `utils::Zones` divides its range into zones, and each zone becomes a symbol. Register one symbol per zone, and report a change of zone by releasing the previous one:
+
+```cpp
+puara_gestures::utils::Zones pressure(0.0, 1.0, 3); // soft, medium, strong
+int zones[3];
+int current = -1;
+
+void setup()
+{
+  zones[0] = combo.symbol("soft");
+  zones[1] = combo.symbol("medium");
+  zones[2] = combo.symbol("strong");
+  combo.add("squeeze", "soft > medium > strong");
+}
+
+void loop()
+{
+  pressure.update(readPressure());
+  if(pressure.changed)
+  {
+    if(current >= 0)
+      combo.release(zones[current]);
+    current = pressure.value;
+    combo.press(zones[current]);
+  }
+  combo.update();
+}
+```
+
+For two zones, `utils::SchmittTrigger` is simpler.
+
 ### Numpad
 
 `update(x, y)` reads a stick, and `update(up, down, left, right)` reads four buttons. `value` is the direction, and `changed` is true when the last update produced a new one.

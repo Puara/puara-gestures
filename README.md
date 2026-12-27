@@ -135,6 +135,7 @@ The descriptors share these conventions:
 - `threshold.h`: clamp values inside a range
 - `schmitttrigger.h`: two-threshold hysteresis gate for on and off states without chatter
 - `wrap.h`: angle wrapping and unwrapping
+- `zones.h`: range of a signal divided into numbered zones, with hysteresis at the edges
 - `discretizer.h`: detect value changes
 - `numpad.h`: direction of a stick or a D-pad as a digit of the numeric keypad, with a dead zone and hysteresis
 - `circularbuffer.h`: fixed-size history storage
