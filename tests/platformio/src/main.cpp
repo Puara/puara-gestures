@@ -408,6 +408,16 @@ static void testComboDescriptor() {
   combo.press(action, 1950);
   ok &= combo.update(1950) && combo.index == 1 && combo.durationMs == 50;
 
+  const int zone = combo.group("zone", 3);
+  ok &= combo.add("slide", "zone0 > zone2&A") == 2;
+  combo.release(action, 1960);
+  combo.set(zone, 0, 3000);
+  combo.set(zone, 2, 3060);
+  ok &= !combo.update(3060);
+  combo.press(action, 3180, 0.4);
+  ok &= combo.update(3180) && combo.index == 2;
+  ok &= almostEqual(combo.value(0), 1.0) && almostEqual(combo.value(1), 0.4);
+
   puara_gestures::utils::Numpad stick;
   ok &= stick.update(0.0, 1.0) == 2 && stick.changed;
   ok &= stick.update(1.0, 1.0) == 3;
