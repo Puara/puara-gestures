@@ -77,6 +77,8 @@ The accelerometer, the gyroscope and the magnetometer have to use the same right
 2. Point the device's `axis` to the front, turn it by a quarter turn to the right, and point it straight up.
 3. Read `pointer.azimuth` and `pointer.elevation` each time. The azimuth should grow by 90 between the first two, and the elevation should be close to 0, 0 and 90.
 
+If the sensor is mounted at an angle in the instrument, hold the instrument level and call `filter.tare()` once. The calibration below cannot replace it, because it turns the room (see [What a calibration can fix](#what-a-calibration-can-fix)).
+
 If the azimuth decreases, or if the elevation moves the wrong way, one of the sensors uses other axes. For a filter that returns the rotation from room to device coordinates, pass `pointer_math::conjugate(q)`.
 
 ## Calibration
@@ -116,7 +118,10 @@ All azimuths meet at the zenith, so near it a heading difference says little abo
 
 ### What a calibration can fix
 
-A calibration is one rotation for the whole room. It removes the heading offset, the drift and the tilt bias of the sensor. Errors that change with the direction stay, mainly the parallax of a user who sits away from the centre of a dome (see the Parallax section).
+A calibration is one rotation for the whole room. It removes the heading offset and the drift of the sensor everywhere, and any other error around the direction of the alignment. Errors that change with the direction come back elsewhere:
+
+- A sensor mounted at an angle. After an alignment to the front, a sensor mounted 10 degrees too high reads 20 degrees too high behind the user. `tare()` of the orientation filters removes this error in every direction.
+- The parallax of a user who sits away from the centre of a dome (see the Parallax section).
 
 ## Smoothing
 

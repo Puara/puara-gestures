@@ -163,6 +163,32 @@ inline Quaternion rotationBetween(const Coord3D& from, const Coord3D& to)
 }
 
 /**
+ * @brief Orientation of a device, from two directions that it sees.
+ *
+ * The room has z up and x to the front.
+ * @param up Direction of up, in device coordinates, different from (0, 0, 0).
+ * @param front Direction of the front, in device coordinates. It may point up
+ *        or down as well, because only its horizontal part counts. When it has
+ *        none, `guess` gives the heading.
+ * @param guess Orientation from which the device turns as little as possible to
+ *        agree with `up`.
+ */
+inline Quaternion
+orientationFrom(const Coord3D& up, const Coord3D& front, const Quaternion& guess = {})
+{
+  const Coord3D upNow = rotate(guess, normalize(up));
+  const Quaternion level = multiply(rotationBetween(upNow, {0.0, 0.0, 1.0}), guess);
+
+  const Coord3D frontNow = rotate(level, front);
+  if(frontNow.x == 0.0 && frontNow.y == 0.0)
+  {
+    return level;
+  }
+  const double heading = std::atan2(frontNow.y, frontNow.x);
+  return multiply(axisAngle({0.0, 0.0, 1.0}, -heading), level);
+}
+
+/**
  * @brief Interpolation between two orientations along the shorter arc.
  * @param a Unit quaternion at the start.
  * @param b Unit quaternion at the end.

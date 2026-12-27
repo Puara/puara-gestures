@@ -556,6 +556,28 @@ static void testIMUFilters() {
   logResult(ok, name);
 }
 
+static void testNeutralPose() {
+  const char* name = "Neutral pose embedded sample";
+
+  // A sensor that stands upright: its Y axis points up and its Z axis to the
+  // front of the instrument.
+  puara_gestures::utils::NeutralPose mounting;
+  bool ok = mounting.setLevel({0.0, 1.0, 0.0});
+  ok &= !mounting.setFront({0.0, 1.0, 0.0});
+  ok &= mounting.setFront({0.0, std::cos(0.5), std::sin(0.5)});
+
+  puara_gestures::Tilt_Roll tilt;
+  tilt.neutral = mounting;
+  tilt.update(0.0, std::cos(0.8), std::sin(0.8));
+  ok &= almostEqual(tilt.current_tilt_value(), 0.8);
+
+  tilt.tare();
+  tilt.update(0.0, std::cos(0.8), std::sin(0.8));
+  ok &= almostEqual(tilt.current_tilt_value(), 0.0);
+
+  logResult(ok, name);
+}
+
 static void testEmbeddedMagnetometerCalibration() {
   const char* name = "Embedded magnetometer calibration";
   constexpr size_t sampleCount = 24;
@@ -649,6 +671,7 @@ static void runEmbeddedTests() {
   testComboDescriptor();
   testShakeDescriptor();
   testIMUFilters();
+  testNeutralPose();
   testEmbeddedMagnetometerCalibration();
   testRollingMinMax();
   testDiscretizer();

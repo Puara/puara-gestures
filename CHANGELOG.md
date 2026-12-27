@@ -23,6 +23,9 @@ What to change in your code:
 
 ### Added
 
+- `tare()` in `Tilt`, `Roll`, `Tilt_Roll`, `Heading` and the orientation filters: the current pose becomes the level one, for a sensor mounted at an angle or for the rest pose of a performer (#171).
+- `center()` in `Heading` and the orientation filters: the current heading becomes 0 (#171).
+- `utils::NeutralPose`, the correction behind `tare()`. It also learns where the front of the instrument is, from a second pose.
 - `OrientationFilter`, the base class of the three quaternion filters. It adds `startFrom()` (start from the orientation that the accelerometer and the magnetometer show), `updateWithPeriod()` (time step in seconds), `startOrUpdate()` (both in one call) and `up()` (direction of up seen by the device).
 - `Roll::reset()` and `Tilt::reset()`.
 - Arduino examples for `Jab2D`, `Spin3D` and `PointerPlane`.
@@ -52,6 +55,7 @@ What to change in your code:
 
 - The README is shorter. It starts with a table that helps choose a descriptor, explains the installation in the Arduino IDE, in PlatformIO and with CMake, and lists the conventions that the descriptors share (such as which `update()` takes milliseconds and which takes seconds). The examples of each descriptor moved to `docs/examples.md`.
 - `Impact`, `Jab` and `Sweep`: the documentation and the examples read `intensity` when the gesture triggers, before it reaches its peak. They now say so, and `docs/examples.md` shows how to wait for the peak.
+- `docs/pointer.md`: the calibration of `Pointer` corrects a sensor mounted at an angle around one direction only. The guide said that it removes the error.
 - `docs/pointer.md`: how to use `Pointer` with the orientation filters, tested on simulated readings.
 - The library declares `boost-embedded-190` as a dependency, so the Arduino IDE offers to install it.
 - The README is the first page of the Doxygen site, which was empty.

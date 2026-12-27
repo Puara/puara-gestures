@@ -70,6 +70,15 @@ target_include_directories(utils PRIVATE ${TEST_INCLUDE_DIRS})
 add_test(NAME utils COMMAND utils)
 set_tests_properties(utils PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
+add_executable(neutral_pose
+ test_neutral_pose.cpp
+)
+target_compile_features(neutral_pose PRIVATE cxx_std_20)
+target_link_libraries(neutral_pose PRIVATE Catch2::Catch2WithMain)
+target_include_directories(neutral_pose PRIVATE ${TEST_INCLUDE_DIRS})
+add_test(NAME neutral_pose COMMAND neutral_pose)
+set_tests_properties(neutral_pose PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
 add_executable(structs
  testing_structs.cpp
 )
