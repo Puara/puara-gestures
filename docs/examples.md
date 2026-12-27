@@ -107,6 +107,8 @@ bool good = calibration.fit();
 imu = calibration.apply(readImu());
 ```
 
+Declare the calibration as a global variable, as above. It takes 4.4 kB, and `fit()` needs another 4 kB of stack. An ESP32 sketch has 8 kB of stack, so a calibration declared inside `loop()` restarts the board.
+
 After a success, compare `calibration.inclination` to the inclination of the magnetic field in your city (about 70 degrees in Montreal). When `fit()` returns false, these values tell why:
 
 | Large value | Cause |
