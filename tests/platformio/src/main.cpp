@@ -612,6 +612,63 @@ static void testEmbeddedMagnetometerCalibration() {
   logResult(ok, name);
 }
 
+static void testMagnetometerEllipsoidFit() {
+  const char* name = "Magnetometer ellipsoid fit";
+
+  puara_gestures::utils::EllipsoidCalibration calibration;
+  auto read = [](double t) -> puara_gestures::Coord3D {
+    const double x = std::cos(t);
+    const double y = std::sin(t) * std::cos(0.05 * t);
+    const double z = std::sin(t) * std::sin(0.05 * t);
+    return {1.2 * x + 0.1 * y + 0.3, 0.1 * x + 0.9 * y - 0.2, z + 0.1};
+  };
+  bool ok = !calibration.fit();
+  for (int i = 0; i < 400; ++i) {
+    calibration.add(read(0.2 * i));
+  }
+  ok &= calibration.fit();
+  ok &= almostEqual(calibration.bias.x, 0.3) && almostEqual(calibration.bias.y, -0.2) &&
+        almostEqual(calibration.bias.z, 0.1);
+  const puara_gestures::Coord3D v = calibration.apply(read(7.0));
+  ok &= almostEqual(v.x * v.x + v.y * v.y + v.z * v.z, 1.0);
+
+  logResult(ok, name);
+}
+
+static void testImuCalibration() {
+  const char* name = "IMU calibration";
+
+  using namespace puara_gestures;
+  // Static, because the calibration and fit() together need more than the 8 kB
+  // of stack of an Arduino sketch.
+  static utils::ImuCalibration calibration;
+  // A magnetometer turned by 90 degrees about Z, with a bias, and an
+  // accelerometer with an offset.
+  auto read = [](const Quaternion& pose) -> Imu9Axis {
+    const Quaternion toDevice = rotation_math::conjugate(pose);
+    const Coord3D up = rotation_math::rotate(toDevice, {0.0, 0.0, 1.0});
+    const Coord3D field = rotation_math::rotate(toDevice, {0.6, 0.0, -0.8});
+    return {{up.x + 0.05, up.y, up.z - 0.04}, {}, {field.y + 0.3, -field.x, field.z - 0.2}};
+  };
+  bool ok = !calibration.fit();
+  Quaternion pose;
+  for (int i = 0; i < 400; ++i) {
+    pose = rotation_math::integrate(
+        pose, {1.0, std::sin(0.031 * i), std::cos(0.017 * i)}, 0.1);
+    calibration.add(read(pose));
+  }
+  ok &= calibration.fit();
+  ok &= almostEqual(calibration.inclination, 53.1301, 1e-2);
+  const Imu9Axis flat = calibration.apply(read({}));
+  ok &= almostEqual(flat.accl.x, 0.0) && almostEqual(flat.accl.z, 1.0);
+  ok &= almostEqual(flat.magn.x, 0.6) && almostEqual(flat.magn.y, 0.0) &&
+        almostEqual(flat.magn.z, -0.8);
+  ok &= !calibration.disturbed(flat.magn, {});
+  ok &= calibration.disturbed({0.6, 0.4, -0.8}, {});
+
+  logResult(ok, name);
+}
+
 static void testRollingMinMax() {
   const char* name = "RollingMinMax sliding range";
   puara_gestures::utils::RollingMinMax<int> window(3);
@@ -673,6 +730,8 @@ static void runEmbeddedTests() {
   testIMUFilters();
   testNeutralPose();
   testEmbeddedMagnetometerCalibration();
+  testMagnetometerEllipsoidFit();
+  testImuCalibration();
   testRollingMinMax();
   testDiscretizer();
 

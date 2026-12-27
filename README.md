@@ -39,7 +39,7 @@ The names link to a short example of each class. [Sweep and Jab: choosing betwee
 
 ## Install
 
-The library needs C++17 and [Boost](https://www.boost.org) (headers only). Eigen is optional, and only the magnetometer calibration uses it.
+The library needs C++17 and [Boost](https://www.boost.org) (headers only). Eigen is optional, and only the calibration of the magnetometer and the accelerometer uses it.
 
 ### Arduino IDE
 
@@ -142,7 +142,7 @@ The descriptors share these conventions:
 - `chrono.h`: the monotonic clock the descriptors use (milliseconds and microseconds)
 - `neutralPose.h`: correction of a sensor that is mounted at an angle, used by the `tare()` of the orientation descriptors
 - `gyroCalibration.h`: gyroscope bias from readings taken at rest, with a check that the device did not move
-- `calibration.h` (`magnetometerCalibration_MinMaxScaling.h`): magnetometer hard-iron bias and soft-iron scaling from the minimum and maximum of each axis (needs Eigen)
+- `calibration.h`: three calibrations, which need Eigen. `ImuCalibration` corrects the magnetometer and the accelerometer from one movement, aligns their axes, and detects magnets nearby. `EllipsoidCalibration` corrects one of these sensors. `Embedded_Magnetometer_Calibration` scales each axis of the magnetometer from its minimum and maximum, which is lighter and less accurate
 - `madgwickQuaternion.h`, `mahonyQuaternion.h` and `kalmanQuaternion.h`: orientation quaternions fused from 9-DoF IMU data, or from 6-DoF data when the magnetometer reads zero
 - `orientationFilter.h`: what the three filters share, with the axes they expect
 - `rotation.h`: operations on vectors and quaternions (namespace `rotation_math`)
