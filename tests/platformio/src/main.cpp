@@ -649,7 +649,9 @@ static void testImuCalibration() {
   const char* name = "IMU calibration";
 
   using namespace puara_gestures;
-  utils::ImuCalibration calibration;
+  // Static, because the calibration and fit() together need more than the 8 kB
+  // of stack of an Arduino sketch.
+  static utils::ImuCalibration calibration;
   // A magnetometer turned by 90 degrees about Z, with a bias, and an
   // accelerometer with an offset.
   auto read = [](const Quaternion& pose) -> Imu9Axis {

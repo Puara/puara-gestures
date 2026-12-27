@@ -68,10 +68,15 @@ namespace puara_gestures::utils
  * filter.update(imu);
  * @endcode
  *
- * The class does not store the readings, and takes about 4 kB. To restore a
- * calibration after a restart, save the members `acclBias`, `acclShape`,
- * `magnBias`, `magnShape`, and `inclination`. The gyroscope has its own
- * calibration, @ref GyroCalibration.
+ * The class does not store the readings. To restore a calibration after a
+ * restart, save the members `acclBias`, `acclShape`, `magnBias`, `magnShape`,
+ * and `inclination`. The gyroscope has its own calibration,
+ * @ref GyroCalibration.
+ *
+ * @note Declare the calibration as a global or a static variable. It takes
+ * 4.4 kB, and `fit()` needs another 4 kB of stack on an ESP32. An Arduino sketch
+ * has 8 kB of stack, so a calibration declared inside `loop()` restarts the
+ * board. Call `fit()` from `loop()` or from a task with enough stack.
  *
  * @ingroup puara_gestures_utils
  */
