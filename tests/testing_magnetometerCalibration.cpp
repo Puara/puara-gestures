@@ -12,6 +12,7 @@
 
 #include <puara/descriptors/heading.h>
 #include <puara/utils/calibration.h>
+#include <puara/utils/imuCalibrationGuide.h>
 #include <puara/utils/mahonyQuaternion.h>
 
 using namespace Catch;
@@ -450,16 +451,22 @@ namespace
 {
 constexpr double degree = M_PI / 180.0;
 
-// An IMU with errors in both sensors, in a magnetic field that points to the
-// north and down.
+// An IMU with errors in its three sensors, in a magnetic field that points to
+// the north and down.
 struct FaultyImu
 {
     double inclination = 70.0;
+    // Axes of each sensor, from those of the device. They can be left-handed.
+    Eigen::Matrix3d acclAxes = Eigen::Matrix3d::Identity();
+    Eigen::Matrix3d gyroAxes = Eigen::Matrix3d::Identity();
     Eigen::Matrix3d magnAxes = Eigen::AngleAxisd(
         3.0 * degree, Eigen::Vector3d(1.0, -2.0, 1.5).normalized()).toRotationMatrix();
+    Eigen::Vector3d gyroBias{1.5, -2.0, 0.7};
     double noise = 0.0;
     double movement = 0.0;
     std::mt19937 rng{7};
+
+    static constexpr double seconds = 0.1;
 
     Eigen::Vector3d random()
     {
@@ -472,37 +479,74 @@ struct FaultyImu
         return {std::cos(inclination * degree), 0.0, -std::sin(inclination * degree)};
     }
 
-    // `pose` turns device coordinates into room coordinates.
-    Imu9Axis read(const Eigen::Quaterniond& pose, const Eigen::Vector3d& magnet = {0, 0, 0})
+    // `pose` turns device coordinates into room coordinates. `rate` is in the
+    // axes of the device, in radians per second. The accelerometer reads m/s²,
+    // the gyroscope degrees per second, and the magnetometer microtesla.
+    Imu9Axis
+    read(const Eigen::Quaterniond& pose, const Eigen::Vector3d& magnet = {0, 0, 0},
+         const Eigen::Vector3d& rate = {0, 0, 0})
     {
         Eigen::Matrix3d softIron;
         softIron << 1.15, 0.08, -0.05, //
             0.08, 0.90, 0.10,          //
             -0.05, 0.10, 1.02;
         const Eigen::Vector3d a
-            = 9.81 * (Eigen::Vector3d(1.01, 0.98, 1.02).asDiagonal()
+            = 9.81 * (Eigen::Vector3d(1.01, 0.98, 1.02).asDiagonal() * acclAxes
                           * (pose.conjugate() * Eigen::Vector3d::UnitZ() + movement * random())
                       + Eigen::Vector3d(0.04, -0.03, 0.05));
+        const Eigen::Vector3d g
+            = Eigen::Vector3d(1.02, 0.97, 1.01).asDiagonal() * gyroAxes * rate / degree
+              + gyroBias + 5.0 * noise * random();
         const Eigen::Vector3d m
             = 50.0 * (softIron * magnAxes * (pose.conjugate() * (north() + magnet))
                       + Eigen::Vector3d(1.3, -0.7, 2.6) + noise * random());
-        return {{a.x(), a.y(), a.z()}, {1.0, 2.0, 3.0}, {m.x(), m.y(), m.z()}};
+        return {{a.x(), a.y(), a.z()}, {g.x(), g.y(), g.z()}, {m.x(), m.y(), m.z()}};
     }
 
-    // The performer turns the device in the hand.
-    void turn(ImuCalibration& calibration, int samples, std::vector<Imu9Axis>* copy = nullptr)
+    // The performer turns the device in the hand, by 1 radian per second.
+    // `receive` gets each reading.
+    template <typename Receive>
+    void move(int samples, Receive&& receive)
     {
         Eigen::Quaterniond pose = Eigen::Quaterniond::Identity();
-        Eigen::Vector3d axis = Eigen::Vector3d::UnitX();
+        Eigen::Vector3d rate = Eigen::Vector3d::UnitX();
         for (int i = 0; i < samples; ++i)
         {
-            axis = (axis + 0.15 * random()).normalized();
-            pose = (pose * Eigen::Quaterniond(Eigen::AngleAxisd(0.1, axis))).normalized();
-            const Imu9Axis imu = read(pose);
-            calibration.add(imu);
+            const Eigen::Vector3d previous = rate;
+            rate = (rate + 0.15 * random()).normalized();
+            const Eigen::Vector3d mean = 0.5 * (previous + rate);
+            pose = (pose * Eigen::Quaterniond(
+                               Eigen::AngleAxisd(mean.norm() * seconds, mean.normalized())))
+                       .normalized();
+            receive(read(pose, {0, 0, 0}, rate));
+        }
+    }
+
+    void turn(ImuCalibration& calibration, int samples, std::vector<Imu9Axis>* copy = nullptr)
+    {
+        move(samples, [&](const Imu9Axis& imu) {
+            calibration.add(imu, seconds);
             if (copy)
                 copy->push_back(imu);
+        });
+    }
+
+    // Largest error of the calibrated gyroscope at 1 radian per second. `axes`
+    // are those of the calibrated readings, from those of the device.
+    double worstRate(
+        const ImuCalibration& calibration,
+        const Eigen::Matrix3d& axes = Eigen::Matrix3d::Identity())
+    {
+        FaultyImu quiet = *this;
+        quiet.noise = quiet.movement = 0.0;
+        double worst = 0.0;
+        for (const auto& rate : directions(100))
+        {
+            const Coord3D g
+                = calibration.apply(quiet.read(Eigen::Quaterniond::Identity(), {0, 0, 0}, rate)).gyro;
+            worst = std::max(worst, (Eigen::Vector3d(g.x, g.y, g.z) - axes * rate).norm());
         }
+        return worst;
     }
 
     // Largest error of the heading in 300 poses with X at 45 degrees at most
@@ -548,13 +592,14 @@ TEST_CASE("ImuCalibration does nothing before a calibration", "[calibration][imu
 
 TEST_CASE("ImuCalibration recovers a faulty IMU", "[calibration][imu]")
 {
-    // Montreal, Quito, and a city in the south.
+    // Montreal, the magnetic equator, and a city in the south.
     for (double inclination : {70.0, 0.0, -38.0})
     {
         CAPTURE(inclination);
         FaultyImu device;
         device.inclination = inclination;
         ImuCalibration calibration;
+        calibration.southernHemisphere = inclination < 0.0;
         calibration.accl.radius = 9.81;
         device.turn(calibration, 400);
 
@@ -568,7 +613,8 @@ TEST_CASE("ImuCalibration recovers a faulty IMU", "[calibration][imu]")
         const Imu9Axis flat = calibration.apply(device.read(Eigen::Quaterniond::Identity()));
         CHECK(flat.accl.x == Approx(0.0).margin(1e-6));
         CHECK(flat.accl.z == Approx(9.81));
-        CHECK(flat.gyro.y == 2.0);
+        CHECK(length(flat.gyro) < 1e-3);
+        CHECK(device.worstRate(calibration) < 0.005);
         CHECK(flat.magn.x == Approx(device.north().x()).margin(1e-6));
         CHECK(flat.magn.y == Approx(0.0).margin(1e-6));
         CHECK(flat.magn.z == Approx(device.north().z()).margin(1e-6));
@@ -623,7 +669,7 @@ TEST_CASE("ImuCalibration finds the best turn between the sensors", "[calibratio
     std::vector<Imu9Axis> samples;
     ImuCalibration calibration;
     calibration.accl.maxUncertainty = calibration.magn.maxUncertainty = 1.0;
-    calibration.maxUncertainty = 1.0;
+    calibration.maxUncertainty = calibration.gyro.maxUncertainty = 1.0;
     device.turn(calibration, 200, &samples); // a short movement is the hardest
     REQUIRE(calibration.fit());
 
@@ -682,8 +728,11 @@ TEST_CASE("ImuCalibration refuses a bad movement and keeps the previous calibrat
     {
         calibration.clear();
         for (int i = 0; i < 400; ++i)
-            calibration.add(device.read(
-                Eigen::Quaterniond(Eigen::AngleAxisd(0.1 * i, Eigen::Vector3d::UnitZ()))));
+            calibration.add(
+                device.read(
+                    Eigen::Quaterniond(Eigen::AngleAxisd(0.1 * i, Eigen::Vector3d::UnitZ())),
+                    {0, 0, 0}, Eigen::Vector3d::UnitZ()),
+                0.1);
         CHECK_FALSE(calibration.fit());
         CHECK(calibration.uncertainty == 1.0);
     }
@@ -732,9 +781,9 @@ TEST_CASE("ImuCalibration ignores a magnetometer reading that did not change", "
     FaultyImu device;
     ImuCalibration calibration;
     Imu9Axis imu = device.read(Eigen::Quaterniond::Identity());
-    calibration.add(imu);
+    calibration.add(imu, 0.01);
     imu.accl.x += 1.0;
-    calibration.add(imu);
+    calibration.add(imu, 0.01);
     CHECK(calibration.count() == 1);
     CHECK(calibration.accl.count() == 1);
 }
@@ -799,4 +848,408 @@ TEST_CASE("disturbed() protects the heading of a filter from a speaker", "[calib
     }
     CHECK(worst[false] > 30.0);
     CHECK(worst[true] < 3.0);
+}
+
+namespace
+{
+// The 48 ways to choose the order and the signs of three axes.
+std::vector<Eigen::Matrix3d> layouts()
+{
+    std::vector<Eigen::Matrix3d> all;
+    int order[3] = {0, 1, 2};
+    do
+    {
+        for (int signs = 0; signs < 8; ++signs)
+        {
+            Eigen::Matrix3d m = Eigen::Matrix3d::Zero();
+            for (int i = 0; i < 3; ++i)
+                m(i, order[i]) = (signs >> i) & 1 ? -1.0 : 1.0;
+            all.push_back(m);
+        }
+    } while (std::next_permutation(order, order + 3));
+    return all;
+}
+
+// Axes of the calibrated readings when the accelerometer has these ones.
+Eigen::Matrix3d rightHanded(const Eigen::Matrix3d& acclAxes)
+{
+    return Eigen::Vector3d(acclAxes.determinant(), 1.0, 1.0).asDiagonal() * acclAxes;
+}
+}
+
+TEST_CASE("ImuCalibration works with any axes", "[calibration][imu]")
+{
+    const auto all = layouts();
+    REQUIRE(all.size() == 48);
+    for (size_t i = 0; i < all.size(); ++i)
+    {
+        CAPTURE(i);
+        FaultyImu device;
+        device.acclAxes = all[i];
+        // The accelerometer and the gyroscope are both right-handed or both
+        // left-handed. The magnetometer can have any axes.
+        size_t other = (7 * i + 5) % all.size();
+        while (all[other].determinant() != all[i].determinant())
+            other = (other + 1) % all.size();
+        device.gyroAxes = all[other];
+        device.magnAxes = device.magnAxes * all[(29 * i + 11) % all.size()];
+
+        ImuCalibration calibration;
+        device.turn(calibration, 400);
+        REQUIRE(calibration.fit());
+        CHECK(calibration.inclination == Approx(70.0).margin(1e-4));
+        const Eigen::Matrix3d axes = rightHanded(device.acclAxes);
+        CHECK(axes.determinant() == Approx(1.0));
+        CHECK(device.worstRate(calibration, axes) < 0.005);
+
+        const Eigen::Quaterniond pose(
+            Eigen::AngleAxisd(1.0, Eigen::Vector3d(1.0, 2.0, 3.0).normalized()));
+        const Imu9Axis imu = calibration.apply(device.read(pose));
+        const Eigen::Vector3d up = axes * (pose.conjugate() * Eigen::Vector3d::UnitZ());
+        const Eigen::Vector3d north = axes * (pose.conjugate() * device.north());
+        CHECK((Eigen::Vector3d(imu.accl.x, imu.accl.y, imu.accl.z) - up).norm() < 1e-6);
+        CHECK((Eigen::Vector3d(imu.magn.x, imu.magn.y, imu.magn.z) - north).norm() < 1e-6);
+    }
+}
+
+TEST_CASE("ImuCalibration works with any unit of the gyroscope", "[calibration][imu]")
+{
+    // Radians per second, degrees per second, and the counts of a sensor.
+    for (double unit : {degree, 1.0, 16.4})
+    {
+        CAPTURE(unit);
+        FaultyImu device;
+        ImuCalibration calibration;
+        const auto scaled = [&](Imu9Axis imu) {
+            imu.gyro = {unit * imu.gyro.x, unit * imu.gyro.y, unit * imu.gyro.z};
+            return imu;
+        };
+        device.move(400, [&](const Imu9Axis& imu) { calibration.add(scaled(imu), 0.1); });
+        REQUIRE(calibration.fit());
+        CHECK(calibration.gyroBias.x == Approx(1.5 * unit).epsilon(0.02));
+        CHECK(calibration.gyroBias.y == Approx(-2.0 * unit).epsilon(0.02));
+        const Imu9Axis raw = device.read(Eigen::Quaterniond::Identity(), {0, 0, 0}, {0, 0, 2.0});
+        CHECK(calibration.apply(scaled(raw)).gyro.z == Approx(2.0).epsilon(0.005));
+    }
+}
+
+TEST_CASE("ImuCalibration calibrates the gyroscope from noisy readings", "[calibration][imu]")
+{
+    FaultyImu device;
+    device.noise = 0.01;
+    device.movement = 0.02;
+    ImuCalibration calibration;
+    device.turn(calibration, 600);
+    REQUIRE(calibration.fit());
+    CHECK(calibration.gyro.error < 0.15);
+    CHECK(calibration.gyro.uncertainty < 0.03);
+    CHECK(device.worstRate(calibration) < 0.03);
+}
+
+TEST_CASE("ImuCalibration works without one of the sensors", "[calibration][imu]")
+{
+    FaultyImu device;
+    ImuCalibration calibration;
+
+    SECTION("no magnetometer")
+    {
+        const auto left = Eigen::Vector3d(-1.0, 1.0, 1.0);
+        device.acclAxes = device.gyroAxes = left.asDiagonal();
+        device.move(400, [&](Imu9Axis imu) {
+            imu.magn = {};
+            calibration.add(imu, 0.1);
+        });
+        CHECK(calibration.count() == 400);
+        REQUIRE(calibration.fit());
+        // The scale of the gyroscope is the one of the factory, 3 % off here.
+        CHECK(device.worstRate(calibration) == Approx(0.03).margin(0.005));
+        Imu9Axis raw = device.read(Eigen::Quaterniond::Identity());
+        raw.magn = {};
+        const Imu9Axis flat = calibration.apply(raw);
+        CHECK(flat.accl.z == Approx(1.0));
+        CHECK(flat.magn.x == 0.0);
+        CHECK(calibration.inclination == 0.0);
+    }
+    SECTION("no gyroscope")
+    {
+        device.move(400, [&](Imu9Axis imu) {
+            imu.gyro = {};
+            calibration.add(imu, 0.1);
+        });
+        REQUIRE(calibration.fit());
+        CHECK(device.worstHeading(calibration) < 1e-3);
+        CHECK(calibration.gyroShape.isIdentity());
+    }
+    SECTION("the first readings of the magnetometer are empty")
+    {
+        int i = 0;
+        device.move(500, [&](Imu9Axis imu) {
+            if (i++ < 100)
+                imu.magn = {};
+            calibration.add(imu, 0.1);
+        });
+        CHECK(calibration.count() == 400);
+        REQUIRE(calibration.fit());
+        CHECK(device.worstHeading(calibration) < 1e-3);
+        CHECK(device.worstRate(calibration) < 0.005);
+    }
+}
+
+TEST_CASE("ImuCalibration refuses a gyroscope that does not follow", "[calibration][imu]")
+{
+    FaultyImu device;
+    ImuCalibration calibration;
+    device.move(400, [&](Imu9Axis imu) {
+        imu.gyro = {1.0, 2.0, 3.0}; // it always gives the same value
+        calibration.add(imu, 0.1);
+    });
+    CHECK_FALSE(calibration.fit());
+    CHECK(calibration.uncertainty < 1e-6);
+    CHECK(calibration.gyro.uncertainty == 1.0);
+    CHECK_FALSE(calibration.calibrated);
+}
+
+TEST_CASE("GyroAlignment accepts a slow magnetometer and a pause", "[calibration][imu]")
+{
+    // The device turns about an axis that turns itself. The loop reads 100
+    // samples per second, and the magnetometer has a new value every 0.05 s.
+    FaultyImu device;
+    EllipsoidCalibration magn;
+    GyroAlignment gyro;
+    Eigen::Quaterniond pose = Eigen::Quaterniond::Identity();
+    Coord3D field;
+    for (int i = 0; i < 4000; ++i)
+    {
+        const auto rateAt = [](double t) {
+            return Eigen::Vector3d(std::sin(0.9 * t), std::cos(0.7 * t), std::sin(0.4 * t + 1.0));
+        };
+        const double t = 0.01 * i;
+        const Eigen::Vector3d mean = rateAt(t - 0.005);
+        pose = (pose * Eigen::Quaterniond(
+                           Eigen::AngleAxisd(0.01 * mean.norm(), mean.normalized())))
+                   .normalized();
+        double seconds = 0.01;
+        if (i == 2000)
+        {
+            // The program stops for a second, while the device turns.
+            pose = pose * Eigen::Quaterniond(Eigen::AngleAxisd(1.0, Eigen::Vector3d::UnitX()));
+            seconds = 1.0;
+        }
+        const Imu9Axis imu = device.read(pose, {0, 0, 0}, rateAt(t));
+        if (i % 5 == 0)
+            field = imu.magn;
+        magn.add(field);
+        gyro.add(field, imu.gyro, seconds);
+    }
+    REQUIRE(magn.fit());
+    REQUIRE(gyro.fit(magn));
+    CHECK(gyro.count() > 700);
+    CHECK(gyro.error < 0.02);
+    CHECK(gyro.bias.x == Approx(1.5).margin(0.05));
+    CHECK(std::cbrt(gyro.shape.determinant()) == Approx(degree).epsilon(0.005));
+
+    gyro.clear();
+    CHECK(gyro.count() == 0);
+    CHECK_FALSE(gyro.fit(magn));
+    CHECK(gyro.calibrated);
+
+    // The gyroscope reaches its limit in most of the turns.
+    device.move(1000, [&](Imu9Axis imu) {
+        for (double* v : {&imu.gyro.x, &imu.gyro.y, &imu.gyro.z})
+            *v = std::clamp(*v, -8.0, 8.0);
+        gyro.add(imu.magn, imu.gyro, 0.1);
+    });
+    CHECK_FALSE(gyro.fit(magn));
+    CHECK(gyro.error > gyro.maxError);
+}
+
+TEST_CASE("ImuCalibration can be saved and restored", "[calibration][imu]")
+{
+    FaultyImu device;
+    device.acclAxes = device.gyroAxes = Eigen::Vector3d(-1.0, 1.0, 1.0).asDiagonal();
+    ImuCalibration calibration;
+    device.turn(calibration, 400);
+    REQUIRE(calibration.fit());
+    const ImuCalibration::Values values = calibration.save();
+    CHECK(values[0] == calibration.acclBias.x);
+    CHECK(values[4] == calibration.acclShape(0, 1));
+    CHECK(values[36] == calibration.inclination);
+
+    ImuCalibration restored;
+    REQUIRE(restored.restore(values));
+    CHECK(restored.calibrated);
+    CHECK(restored.save() == values);
+    const Imu9Axis raw = device.read(
+        Eigen::Quaterniond(Eigen::AngleAxisd(2.0, Eigen::Vector3d::UnitY())), {0, 0, 0}, {1, 2, 3});
+    const Imu9Axis a = calibration.apply(raw), b = restored.apply(raw);
+    CHECK(a.accl.x == b.accl.x);
+    CHECK(a.gyro.y == b.gyro.y);
+    CHECK(a.magn.z == b.magn.z);
+
+    // An empty memory holds zeros, or bytes of 255, which read as "not a number".
+    ImuCalibration::Values empty{};
+    CHECK_FALSE(restored.restore(empty));
+    empty = values;
+    empty[20] = std::numeric_limits<double>::quiet_NaN();
+    CHECK_FALSE(restored.restore(empty));
+    CHECK(restored.save() == values);
+}
+
+namespace
+{
+// The chip is upright in the instrument, and turned to a side.
+const Eigen::Quaterniond mount
+    = Eigen::AngleAxisd(1.4, Eigen::Vector3d::UnitY())
+      * Eigen::AngleAxisd(0.6, Eigen::Vector3d::UnitX()) * Eigen::Quaterniond::Identity();
+
+// Reading of the chip for a pose and a rate of the instrument.
+Imu9Axis readMounted(
+    FaultyImu& device, const Eigen::Quaterniond& instrument, const Eigen::Vector3d& rate = {0, 0, 0})
+{
+    return device.read(instrument * mount, {0, 0, 0}, mount.conjugate() * rate);
+}
+
+Eigen::Quaterniond raised(double degrees)
+{
+    return Eigen::Quaterniond(Eigen::AngleAxisd(-degrees * degree, Eigen::Vector3d::UnitY()));
+}
+}
+
+TEST_CASE("ImuCalibrationGuide leads to the axes of the instrument", "[calibration][imu][guide]")
+{
+    using Step = ImuCalibrationGuide::Step;
+    using Problem = ImuCalibrationGuide::Problem;
+    FaultyImu device;
+    device.acclAxes = device.gyroAxes = Eigen::Vector3d(1.0, -1.0, 1.0).asDiagonal();
+    device.noise = 0.01;
+    device.movement = 0.01;
+
+    ImuCalibrationGuide guide;
+    CHECK(guide.step == Step::idle);
+    CHECK_FALSE(guide.startMounting());
+    guide.confirm(); // nothing to confirm yet
+    CHECK(guide.step == Step::idle);
+
+    guide.start();
+    CHECK(guide.step == Step::turning);
+    CHECK(guide.progress() == 0.0);
+    int changes = 0;
+    double seconds = 0.0;
+    device.move(900, [&](const Imu9Axis& imu) {
+        if (guide.step == Step::turning)
+        {
+            seconds += 0.1;
+            changes += guide.update(imu, 0.1);
+        }
+    });
+    REQUIRE(guide.step == Step::level);
+    CHECK(changes >= 1);
+    CHECK(guide.problem == Problem::none);
+    CHECK(seconds >= guide.shortest);
+    CHECK(guide.directionsSeen() > 20);
+    CHECK_FALSE(guide.hasSeen(13));
+
+    const auto hold = [&](const Eigen::Quaterniond& instrument, double spin = 0.0) {
+        for (int i = 0; i < 20; ++i)
+            guide.update(
+                readMounted(device, instrument, {0.0, 0.0, i % 2 ? spin : -spin}), 0.1);
+    };
+    // Nothing happens before the performer confirms, or while the instrument moves.
+    hold(raised(0.0));
+    CHECK(guide.step == Step::level);
+    guide.confirm();
+    hold(raised(0.0), 0.2);
+    CHECK(guide.step == Step::level);
+    CHECK(guide.problem == Problem::moving);
+    hold(raised(0.0));
+    hold(raised(0.0));
+    REQUIRE(guide.step == Step::front);
+    CHECK(guide.problem == Problem::none);
+    CHECK(guide.calibration.gyroBias.x == Approx(1.5).margin(0.1));
+
+    guide.confirm();
+    hold(raised(3.0));
+    CHECK(guide.step == Step::front);
+    CHECK(guide.problem == Problem::notRaised);
+    CHECK(guide.progress() == 0.0);
+    guide.confirm();
+    hold(raised(30.0));
+    REQUIRE(guide.step == Step::done);
+    CHECK(guide.progress() == 1.0);
+
+    // The readings are now in the axes of the instrument.
+    device.noise = device.movement = 0.0;
+    const Eigen::Vector3d rate(0.3, -0.5, 0.8);
+    const Eigen::Quaterniond pose
+        = Eigen::Quaterniond(Eigen::AngleAxisd(2.0, Eigen::Vector3d::UnitZ())) * raised(20.0);
+    const auto errors = [&]() {
+        const Imu9Axis imu = guide.calibration.apply(readMounted(device, pose, rate));
+        const Eigen::Vector3d up = pose.conjugate() * Eigen::Vector3d::UnitZ();
+        const Eigen::Vector3d north = pose.conjugate() * device.north();
+        return Eigen::Vector3d(
+            (Eigen::Vector3d(imu.accl.x, imu.accl.y, imu.accl.z) - up).norm(),
+            (Eigen::Vector3d(imu.gyro.x, imu.gyro.y, imu.gyro.z) - rate).norm(),
+            (Eigen::Vector3d(imu.magn.x, imu.magn.y, imu.magn.z) - north).norm());
+    };
+    CHECK(errors().maxCoeff() < 0.04);
+
+    // A calibration that is cancelled gives back the previous one.
+    const auto before = guide.calibration.save();
+    REQUIRE(guide.startMounting());
+    guide.confirm();
+    hold(raised(0.0));
+    CHECK(guide.step == Step::front);
+    guide.cancel();
+    CHECK(guide.step == Step::idle);
+    CHECK(guide.calibration.save() == before);
+
+    // Learning the same pose again changes nothing.
+    REQUIRE(guide.startMounting());
+    guide.confirm();
+    hold(raised(0.0));
+    guide.confirm();
+    hold(raised(30.0));
+    REQUIRE(guide.step == Step::done);
+    CHECK(errors().maxCoeff() < 0.04);
+}
+
+TEST_CASE("ImuCalibrationGuide says why a calibration fails", "[calibration][imu][guide]")
+{
+    using Step = ImuCalibrationGuide::Step;
+    using Problem = ImuCalibrationGuide::Problem;
+    FaultyImu device;
+    ImuCalibrationGuide guide;
+    guide.longest = 35.0;
+    CHECK(std::string(guide.advice()).empty());
+    guide.start();
+    const auto run = [&]() {
+        device.move(400, [&](const Imu9Axis& imu) { guide.update(imu, 0.1); });
+        CHECK(guide.step == Step::idle);
+        CHECK_FALSE(std::string(guide.advice()).empty());
+        CHECK_FALSE(guide.calibration.calibrated);
+    };
+    SECTION("too fast")
+    {
+        device.movement = 0.2;
+        run();
+        CHECK(guide.problem == Problem::tooFast);
+    }
+    SECTION("metal")
+    {
+        device.noise = 0.1;
+        run();
+        CHECK(guide.problem == Problem::metal);
+    }
+    SECTION("missing directions")
+    {
+        for (int i = 0; i < 400; ++i)
+            guide.update(
+                device.read(
+                    Eigen::Quaterniond(Eigen::AngleAxisd(0.1 * i, Eigen::Vector3d::UnitX())),
+                    {0, 0, 0}, Eigen::Vector3d::UnitX()),
+                0.1);
+        CHECK(guide.step == Step::idle);
+        CHECK(guide.problem == Problem::missingDirections);
+        CHECK(guide.directionsSeen() == 8);
+    }
 }

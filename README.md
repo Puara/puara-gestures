@@ -143,7 +143,7 @@ The descriptors share these conventions:
 - `chrono.h`: the monotonic clock the descriptors use (milliseconds and microseconds)
 - `neutralPose.h`: correction of a sensor that is mounted at an angle, used by the `tare()` of the orientation descriptors
 - `gyroCalibration.h`: gyroscope bias from readings taken at rest, with a check that the device did not move
-- `calibration.h`: three calibrations, which need Eigen. `ImuCalibration` corrects the magnetometer and the accelerometer from one movement, aligns their axes, and detects magnets nearby. `EllipsoidCalibration` corrects one of these sensors. `Embedded_Magnetometer_Calibration` scales each axis of the magnetometer from its minimum and maximum, which is lighter and less accurate
+- `calibration.h`: calibrations that need Eigen. `ImuCalibration` finds the axes, the units, and the errors of any IMU from one movement, and `ImuCalibrationGuide` leads a performer through it (see the [guide](https://github.com/Puara/puara-gestures/blob/main/docs/imu-calibration.md)). `EllipsoidCalibration` corrects a magnetometer or an accelerometer alone, and `GyroAlignment` a gyroscope. `Embedded_Magnetometer_Calibration` scales each axis of the magnetometer from its minimum and maximum, which is lighter and less accurate
 - `madgwickQuaternion.h`, `mahonyQuaternion.h` and `kalmanQuaternion.h`: orientation quaternions fused from 9-DoF IMU data, or from 6-DoF data when the magnetometer reads zero
 - `orientationFilter.h`: what the three filters share, with the axes they expect
 - `rotation.h`: operations on vectors and quaternions (namespace `rotation_math`)
@@ -152,6 +152,7 @@ The descriptors share these conventions:
 
 - [Examples](https://github.com/Puara/puara-gestures/blob/main/docs/examples.md): one short example for each descriptor
 - [Arduino sketches](https://github.com/Puara/puara-gestures/tree/main/examples/arduino): a complete sketch for each descriptor and utility
+- [Calibration of an IMU](https://github.com/Puara/puara-gestures/blob/main/docs/imu-calibration.md)
 - [Sweep and Jab: choosing between them](https://github.com/Puara/puara-gestures/blob/main/docs/sweep.md)
 - [Combo: recognizing sequences of inputs](https://github.com/Puara/puara-gestures/blob/main/docs/combo.md)
 - [Pointing at a dome or a screen](https://github.com/Puara/puara-gestures/blob/main/docs/pointer.md)
