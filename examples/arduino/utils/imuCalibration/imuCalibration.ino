@@ -1,125 +1,176 @@
 // Puara Gestures - ImuCalibration example
 //
-// A heading needs a precise magnetometer and a precise accelerometer. Magnets
-// and steel parts in the instrument change the readings of the first one, the
-// second one has an offset, and the axes of the two sensors never match exactly.
-// ImuCalibration corrects these errors from one movement, and refuses to answer
-// when the readings are not good enough.
+// This sketch calibrates any IMU, and keeps the result after a restart. You only
+// have to write readImu(). The order, the signs, and the units of the axes do
+// not matter, because the calibration finds them.
 //
 // Workflow
-//  1. Send 'c' over Serial, and turn the instrument slowly in every direction,
-//     away from metal furniture and speakers.
-//  2. The sketch listens for 30 seconds, then tries fit() twice per second and
-//     stops when it succeeds.
-//  3. From then on, apply() corrects each reading, and disturbed() tells when a
-//     magnet comes near. The filter then follows the gyroscope.
+//  1. Open the Serial Monitor (115200 baud), away from metal furniture and
+//     speakers. Send any letter to start.
+//  2. Turn the instrument slowly in every direction for 30 seconds, upside down
+//     included.
+//  3. Lay it level, leave it still, and send a letter.
+//  4. Raise its front by about 30 degrees, and send a letter.
+//
+// From then on, apply() returns readings in the axes of the instrument (X to the
+// front, Y to the left, and Z up), and disturbed() tells when a magnet comes
+// near. The filter then follows the gyroscope.
 //
 // After a success, check the inclination (the angle at which the magnetic field
 // points down). It is about 70 degrees in Montreal. A calculator such as
 // https://www.ngdc.noaa.gov/geomag/calculators/magcalc.shtml gives the value of
-// your city.
+// your city. In the southern hemisphere, set southernHemisphere to true in
+// setup().
 //
 // This class needs the ArduinoEigen library. The calibration example of this
 // folder shows a lighter method for the magnetometer, which is less accurate.
-//
-// This sketch simulates the readings. Replace readImu() with your IMU driver.
 
 #include <Arduino.h>
 #include <ArduinoEigen.h>
 #include <boost-embedded-190.h>
 #include <puara-gestures.h>
 
-using namespace puara_gestures;
+#ifdef ESP32
+#include <Preferences.h>
+#endif
 
-utils::ImuCalibration calibration;
+using namespace puara_gestures;
+using Step = utils::ImuCalibrationGuide::Step;
+
+// It has to stay a global variable, because it is too large for the stack.
+utils::ImuCalibrationGuide guide;
 MahonyQuaternionFilter filter;
 
-bool calibrating = false;
-unsigned long startTime = 0;
-unsigned long lastFit = 0;
-unsigned long lastPrint = 0;
-
-// Placeholder: a device that turns about X, while X itself turns about the
-// vertical. The magnetometer has a hard iron and a soft iron error, and its axes
-// are turned by 3 degrees. The accelerometer has an offset.
+// Replace the content of this function with your IMU driver, for example:
+//
+//   sensor.read();
+//   return {{sensor.ax, sensor.ay, sensor.az},   // accelerometer
+//           {sensor.gx, sensor.gy, sensor.gz},   // gyroscope
+//           {sensor.mx, sensor.my, sensor.mz}};  // magnetometer, or {}
+//
+// This placeholder simulates a performer who follows the instructions. The X axis
+// of its accelerometer and of its gyroscope is reversed, as in the LSM9DS1.
 Imu9Axis readImu() {
   static Quaternion pose;
-  const double seconds = 0.02;
-  const double t = millis() / 1000.0;
-  const Coord3D rate{1.0, 0.6 * sin(0.2 * t), 0.6 * cos(0.3 * t)};  // radians per second
-  pose = rotation_math::integrate(pose, rate, seconds);
+  static unsigned long last = 0;
+  const unsigned long now = millis();
+  const double seconds = (now - last) / 1000.0;
+  last = now;
+
+  Coord3D rate;  // radians per second
+  if (guide.step == Step::turning) {
+    const double t = now / 1000.0;
+    rate = {sin(0.9 * t), cos(0.7 * t), sin(0.4 * t + 1.0)};
+    pose = rotation_math::integrate(pose, rate, seconds);
+  } else if (guide.step == Step::front) {
+    pose = rotation_math::axisAngle({0.0, 1.0, 0.0}, -0.5);
+  } else {
+    pose = {};
+  }
 
   const Quaternion toDevice = rotation_math::conjugate(pose);
   const Coord3D up = rotation_math::rotate(toDevice, {0.0, 0.0, 1.0});
   // 0.5 gauss, pointing to the north and down by 70 degrees.
-  Coord3D field = rotation_math::rotate(toDevice, {0.171, 0.0, -0.470});
-  field = rotation_math::rotate(rotation_math::axisAngle({0.0, 0.0, 1.0}, 0.052), field);
+  const Coord3D field = rotation_math::rotate(toDevice, {0.171, 0.0, -0.470});
   const double noise = random(-100, 101) * 0.00005;
-  return {{up.x + 0.03 + noise, up.y - 0.02 - noise, up.z + 0.04 + noise},
-          rate,
+  return {{-up.x + 0.03 + noise, up.y - 0.02 - noise, up.z + 0.04 + noise},
+          {-57.3 * rate.x + 1.5, 57.3 * rate.y - 0.8, 57.3 * rate.z + 0.3},
           {1.15 * field.x + 0.08 * field.y + 0.30 + noise,
            0.08 * field.x + 0.90 * field.y - 0.20 + noise,
            1.05 * field.z + 0.10 - noise}};
 }
 
-void printQuality(const char* name, double error, double uncertainty) {
-  Serial.print(name);
-  Serial.print(" error=");
-  Serial.print(error, 3);
-  Serial.print(" uncertainty=");
-  Serial.println(uncertainty, 3);
+void saveCalibration() {
+#ifdef ESP32
+  const auto values = guide.calibration.save();
+  Preferences flash;
+  flash.begin("imu");
+  flash.putBytes("calibration", values.data(), sizeof(values));
+  flash.end();
+#endif
+}
+
+bool loadCalibration() {
+#ifdef ESP32
+  utils::ImuCalibration::Values values{};
+  Preferences flash;
+  flash.begin("imu");
+  flash.getBytes("calibration", values.data(), sizeof(values));
+  flash.end();
+  return guide.calibration.restore(values);
+#else
+  return false;
+#endif
 }
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("Send 'c' to start the calibration.");
+  // guide.calibration.southernHemisphere = true;
+  if (loadCalibration()) {
+    Serial.println("The saved calibration is in use. Send a letter to replace it.");
+  } else {
+    Serial.println(guide.instruction());
+  }
 }
 
 void loop() {
-  const unsigned long now = millis();
+  static unsigned long lastReading = micros();
   const Imu9Axis raw = readImu();
+  const unsigned long now = micros();
+  const double seconds = (now - lastReading) * 1e-6;
+  lastReading = now;
 
-  if (Serial.available() && Serial.read() == 'c') {
-    calibration.clear();
-    calibrating = true;
-    startTime = lastFit = now;
-    Serial.println("Turn the instrument slowly in every direction...");
+  if (Serial.available() && isalpha(Serial.read())) {
+    if (guide.step == Step::idle || guide.step == Step::done) {
+      guide.start();
+      Serial.println(guide.instruction());
+    } else {
+      guide.confirm();
+    }
   }
 
-  if (calibrating) {
-    calibration.add(raw);
-    if (now - startTime > 30000 && now - lastFit > 500) {
-      lastFit = now;
-      const bool good = calibration.fit();
-      if (good) {
-        Serial.print("Calibrated. Inclination: ");
-        Serial.println(calibration.inclination, 1);
-        filter.startFrom(calibration.apply(raw));
-      } else if (now - startTime > 60000) {
-        Serial.println("Not good enough. Send 'c' to try again.");
-      }
-      calibrating = !good && now - startTime <= 60000;
-      printQuality("accelerometer", calibration.accl.error, calibration.accl.uncertainty);
-      printQuality("magnetometer ", calibration.magn.error, calibration.magn.uncertainty);
-      printQuality("both         ", calibration.error, calibration.uncertainty);
+  if (guide.update(raw, seconds)) {
+    Serial.println(guide.advice());
+    Serial.println(guide.instruction());
+    if (guide.step == Step::done) {
+      Serial.print("Inclination: ");
+      Serial.println(guide.calibration.inclination, 1);
+      saveCalibration();
+      filter.reset();
     }
-  } else if (calibration.calibrated) {
-    Imu9Axis imu = calibration.apply(raw);
-    const bool disturbed = calibration.disturbed(imu.magn, filter.quaternion);
+  }
+
+  static unsigned long lastPrint = 0;
+  const bool print = millis() - lastPrint > 500;
+  if (print) {
+    lastPrint = millis();
+  }
+
+  if (guide.step == Step::turning) {
+    if (print) {
+      Serial.print("Progress: ");
+      Serial.println(guide.progress(), 2);
+    }
+  } else if (guide.calibration.calibrated) {
+    Imu9Axis imu = guide.calibration.apply(raw);
+    const bool disturbed = guide.calibration.disturbed(imu.magn, filter.quaternion);
     if (disturbed) {
       imu.magn = {};
     }
-    filter.update(imu);
+    filter.startOrUpdate(imu, seconds);
 
-    if (now - lastPrint > 500) {
-      lastPrint = now;
+    if (print) {
       double roll, pitch, yaw;
       filter.getEulerDegrees(roll, pitch, yaw);
       Serial.print(disturbed ? "disturbed" : "clear");
+      Serial.print(" roll=");
+      Serial.print(roll, 1);
+      Serial.print(" pitch=");
+      Serial.print(pitch, 1);
       Serial.print(" yaw=");
       Serial.println(yaw, 1);
     }
   }
 
-  delay(20);  // about 50 readings per second
+  delay(10);  // about 100 readings per second
 }

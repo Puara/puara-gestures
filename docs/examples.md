@@ -91,14 +91,14 @@ heading.update();
 double bearing = heading.heading; // degrees, 0 = north, 90 = east
 ```
 
-A heading multiplies the errors of its sensors. In Montreal, 1 degree of error in the magnetometer or in the accelerometer can turn the heading by almost 3 degrees. `ImuCalibration` corrects the magnets and the steel of the instrument, the offset of the accelerometer, and the turn between the axes of the two sensors:
+A heading multiplies the errors of its sensors. In Montreal, 1 degree of error in the magnetometer or in the accelerometer can turn the heading by almost 3 degrees. Furthermore, many chips use other axes for one of their sensors. `ImuCalibration` finds these errors from one movement, for any IMU:
 
 ```cpp
-puara_gestures::utils::ImuCalibration calibration;
+puara_gestures::utils::ImuCalibration calibration; // a global variable
 
 // while the performer turns the instrument slowly in every direction,
 // for about 30 seconds:
-calibration.add(readImu());
+calibration.add(readImu(), secondsSinceLastReading);
 
 // then, once. It returns false when the readings are not good enough:
 bool good = calibration.fit();
@@ -107,23 +107,7 @@ bool good = calibration.fit();
 imu = calibration.apply(readImu());
 ```
 
-Declare the calibration as a global variable, as above. It takes 4.4 kB, and `fit()` needs another 4 kB of stack. An ESP32 sketch has 8 kB of stack, so a calibration declared inside `loop()` restarts the board.
-
-After a success, compare `calibration.inclination` to the inclination of the magnetic field in your city (about 70 degrees in Montreal). When `fit()` returns false, these values tell why:
-
-| Large value | Cause |
-|---|---|
-| `calibration.accl.error` | the movement was too fast |
-| `calibration.magn.error` | metal nearby disturbed the readings |
-| `accl.uncertainty`, `magn.uncertainty`, or `uncertainty` | some directions are missing |
-
-A speaker or a steel structure near the performer turns the heading, and a calibration cannot correct it. `disturbed()` detects it, and an orientation filter can then follow the gyroscope until the field is right again:
-
-```cpp
-if(calibration.disturbed(imu.magn, filter.quaternion))
-  imu.magn = {};
-filter.update(imu);
-```
+The [calibration guide](imu-calibration.md) explains how to lead a performer through it, how to save the result, and what a calibration cannot repair.
 
 For a magnetometer alone, use `utils::EllipsoidCalibration`.
 

@@ -652,25 +652,35 @@ static void testImuCalibration() {
   // Static, because the calibration and fit() together need more than the 8 kB
   // of stack of an Arduino sketch.
   static utils::ImuCalibration calibration;
-  // A magnetometer turned by 90 degrees about Z, with a bias, and an
-  // accelerometer with an offset.
-  auto read = [](const Quaternion& pose) -> Imu9Axis {
+  // A magnetometer turned by 90 degrees about Z, with a bias, an accelerometer
+  // with an offset, and a gyroscope in degrees per second. The X axis of the last
+  // two is reversed.
+  auto read = [](const Quaternion& pose, const Coord3D& rate) -> Imu9Axis {
     const Quaternion toDevice = rotation_math::conjugate(pose);
     const Coord3D up = rotation_math::rotate(toDevice, {0.0, 0.0, 1.0});
     const Coord3D field = rotation_math::rotate(toDevice, {0.6, 0.0, -0.8});
-    return {{up.x + 0.05, up.y, up.z - 0.04}, {}, {field.y + 0.3, -field.x, field.z - 0.2}};
+    return {{-up.x + 0.05, up.y, up.z - 0.04},
+            {-57.29578 * rate.x + 2.0, 57.29578 * rate.y, 57.29578 * rate.z - 1.0},
+            {field.y + 0.3, -field.x, field.z - 0.2}};
   };
   bool ok = !calibration.fit();
   Quaternion pose;
-  for (int i = 0; i < 400; ++i) {
-    pose = rotation_math::integrate(
-        pose, {1.0, std::sin(0.031 * i), std::cos(0.017 * i)}, 0.1);
-    calibration.add(read(pose));
+  auto rate = [](double i) -> Coord3D {
+    return {std::sin(0.045 * i), std::cos(0.035 * i), std::sin(0.02 * i + 1.0)};
+  };
+  for (int i = 0; i < 600; ++i) {
+    pose = rotation_math::integrate(pose, rate(i - 0.5), 0.05);
+    calibration.add(read(pose, rate(i)), 0.05);
   }
   ok &= calibration.fit();
   ok &= almostEqual(calibration.inclination, 53.1301, 1e-2);
-  const Imu9Axis flat = calibration.apply(read({}));
+  // The calibration comes back from the flash memory after a restart.
+  const auto saved = calibration.save();
+  ok &= calibration.restore(saved) && !calibration.restore({});
+  const Imu9Axis flat = calibration.apply(read({}, {0.5, 1.0, -2.0}));
   ok &= almostEqual(flat.accl.x, 0.0) && almostEqual(flat.accl.z, 1.0);
+  ok &= almostEqual(flat.gyro.x, 0.5, 1e-2) && almostEqual(flat.gyro.y, 1.0, 1e-2) &&
+        almostEqual(flat.gyro.z, -2.0, 1e-2);
   ok &= almostEqual(flat.magn.x, 0.6) && almostEqual(flat.magn.y, 0.0) &&
         almostEqual(flat.magn.z, -0.8);
   ok &= !calibration.disturbed(flat.magn, {});
